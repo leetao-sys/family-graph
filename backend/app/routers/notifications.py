@@ -97,12 +97,14 @@ def birthdays(
     t = today or date.today()
     gd = graph_data(db)
     bound = bool(user.person_id and user.person_id in gd.kin.persons)
-    allowed = blood_kin_ids(gd, user.person_id)
+    # 账号未绑定人物时不做血亲过滤（管理员 / 旁观账号仍能看到可见范围内的生日），
+    # 绑定后只推送本人血亲，避免整个家族的生日都涌进来。
+    allowed = blood_kin_ids(gd, user.person_id) if bound else None
     return {
         "today": t.isoformat(),
         "days": days,
         "bound": bound,
-        "scope": "blood",
-        "reason": None if bound else "账号尚未绑定人物",
+        "scope": "blood" if bound else "all",
+        "reason": None if bound else "账号尚未绑定人物，显示全部可见生日",
         "items": upcoming_birthdays(db, user, days, t, allowed),
     }

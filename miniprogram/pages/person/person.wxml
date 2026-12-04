@@ -1,0 +1,123 @@
+<view class="page person-page">
+  <view wx:if="{{loading}}" class="person-loading">
+    <view class="skeleton"></view>
+    <view class="skeleton"></view>
+    <view class="skeleton"></view>
+  </view>
+
+  <view wx:elif="{{error}}" class="empty">
+    <view class="empty-title">人物没能展开</view>
+    <view class="empty-hint">{{error}}</view>
+    <view class="btn btn-sm person-retry" bindtap="retry">重新载入</view>
+  </view>
+
+  <block wx:else>
+    <view class="person-hero">
+      <view class="hero-portrait">
+        <image
+          class="hero-avatar {{person.is_living === false ? 'hero-avatar-dead' : ''}}"
+          src="{{avatarUrl}}"
+          mode="aspectFill"
+          bindtap="previewAvatar"
+        />
+        <view class="hero-seal">{{person.surname || '谱'}}</view>
+      </view>
+      <view class="hero-main">
+        <view class="kicker">{{genText}}</view>
+        <view class="hero-name">
+          {{person.name}}
+          <text wx:if="{{person.is_living === false}}" class="hero-dead">已故</text>
+          <text wx:if="{{isMe}}" class="hero-me">我</text>
+        </view>
+        <view class="hero-life">{{lifeText}}</view>
+        <view class="hero-tags">
+          <text wx:if="{{person.has_account}}" class="tag">已注册账号</text>
+          <text wx:if="{{person.native_place}}" class="tag">{{person.native_place}}</text>
+          <text wx:if="{{person.courtesy_name}}" class="tag">字 {{person.courtesy_name}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="hero-actions">
+      <view class="btn btn-sm" bindtap="setAsRoot">设为谱心</view>
+      <view class="btn btn-sm" bindtap="openNetwork">关系视图</view>
+      <view class="btn btn-sm" bindtap="openKinship">称呼计算</view>
+      <view wx:if="{{canEdit}}" class="btn btn-sm btn-primary" bindtap="changeAvatar">上传头像</view>
+    </view>
+
+    <view wx:if="{{kinText}}" class="kin-banner">
+      <text class="kin-banner-mark">称谓</text>
+      <text>{{kinText}}</text>
+    </view>
+
+    <view class="tabs">
+      <view class="tab {{tab === 'info' ? 'tab-on' : ''}}" data-tab="info" bindtap="switchTab">资料</view>
+      <view class="tab {{tab === 'rels' ? 'tab-on' : ''}}" data-tab="rels" bindtap="switchTab">
+        亲属关系 {{kinFacts.length + socialFacts.length}}
+      </view>
+    </view>
+
+    <view wx:if="{{tab === 'info'}}" class="tab-body">
+      <view class="facts">
+        <view wx:for="{{facts}}" wx:key="label" class="fact">
+          <text class="fact-label">{{item.label}}</text>
+          <text class="fact-value">{{item.value}}</text>
+        </view>
+      </view>
+      <view wx:if="{{!facts.length}}" class="muted small person-hidden">暂无更多资料</view>
+      <view wx:if="{{hiddenNote}}" class="muted small person-hidden">部分信息因隐私设置不可见</view>
+
+      <block wx:if="{{bioHtml}}">
+        <view class="section-title"><text class="text">小传</text><view class="line"></view></view>
+        <view class="bio-card card">
+          <rich-text nodes="{{bioHtml}}"></rich-text>
+        </view>
+      </block>
+    </view>
+
+    <view wx:else class="tab-body">
+      <view class="rel-group-title">族谱关系</view>
+      <view wx:if="{{kinFacts.length}}" class="rel-list">
+        <view
+          wx:for="{{kinFacts}}"
+          wx:key="id"
+          class="rel-row"
+          data-id="{{item.other.id}}"
+          bindtap="openOther"
+          hover-class="rel-row-hover"
+        >
+          <image class="avatar rel-avatar {{item.deceased ? 'avatar-deceased' : ''}}" src="{{item.otherAvatar}}" mode="aspectFill" />
+          <view class="rel-main">
+            <view class="rel-name">{{item.other.name}}<text wx:if="{{item.deceased}}" class="rel-gu">故</text></view>
+            <view class="rel-sub">{{item.otherYears || '谱中人物'}}</view>
+          </view>
+          <view class="rel-role">{{item.role_of_other}}</view>
+        </view>
+      </view>
+      <view wx:else class="rel-empty">尚未登记族谱关系</view>
+
+      <block wx:if="{{socialFacts.length}}">
+        <view class="rel-group-title">社会关系</view>
+        <view class="rel-list">
+          <view
+            wx:for="{{socialFacts}}"
+            wx:key="id"
+            class="rel-row"
+            data-id="{{item.other.id}}"
+            bindtap="openOther"
+            hover-class="rel-row-hover"
+          >
+            <image class="avatar rel-avatar {{item.deceased ? 'avatar-deceased' : ''}}" src="{{item.otherAvatar}}" mode="aspectFill" />
+            <view class="rel-main">
+              <view class="rel-name">{{item.other.name}}</view>
+              <view class="rel-sub">{{item.otherYears || '社会关系'}}</view>
+            </view>
+            <view class="rel-role">{{item.role_of_other}}</view>
+          </view>
+        </view>
+      </block>
+
+      <view class="rel-foot muted tiny">仅显示你有权查看的关系</view>
+    </view>
+  </block>
+</view>

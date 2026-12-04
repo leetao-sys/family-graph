@@ -1,0 +1,91 @@
+<view class="map-page">
+  <view class="map-head">
+    <view class="kicker">地 图</view>
+    <view class="map-title">族人分布</view>
+    <view class="map-sub">
+      已定位 {{mappedCount}} 人 · {{groups.length}} 个地点<text wx:if="{{unlocated}}"> · {{unlocated}} 人暂无坐标</text>
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="map-state">
+    <text class="map-state-text">正在整理地图…</text>
+  </view>
+
+  <view wx:elif="{{error}}" class="map-state">
+    <view class="map-state-card card">
+      <view class="map-state-title">地图没能打开</view>
+      <view class="map-state-msg">{{error}}</view>
+      <view class="btn btn-sm" bindtap="retry">重新载入</view>
+    </view>
+  </view>
+
+  <view wx:elif="{{!groups.length}}" class="map-state">
+    <view class="map-state-card card">
+      <view class="map-state-title">还没有可定位的地址</view>
+      <view class="map-state-msg">
+        在管理端填好高德 Web 服务 Key 后，点「补全缺失坐标」；也可以先在网页版打开一次地图，让地址生成坐标。
+      </view>
+      <view class="btn btn-sm" bindtap="retry">重新载入</view>
+    </view>
+  </view>
+
+  <block wx:else>
+    <view class="map-box">
+      <map
+        id="familyMap"
+        class="map-canvas"
+        latitude="{{center.latitude}}"
+        longitude="{{center.longitude}}"
+        scale="{{mapScale}}"
+        markers="{{markers}}"
+        include-points="{{fitPoints}}"
+        show-location="{{false}}"
+        enable-zoom
+        enable-scroll
+        bindmarkertap="onMarkerTap"
+      ></map>
+    </view>
+
+    <scroll-view
+      class="map-list"
+      scroll-y
+      enhanced
+      show-scrollbar="{{false}}"
+      scroll-into-view="{{scrollInto}}"
+      scroll-with-animation
+    >
+      <view class="map-list-inner">
+        <view
+          wx:for="{{groups}}"
+          wx:key="address"
+          id="place-{{index}}"
+          class="map-place {{selectedIndex === index ? 'is-on' : ''}}"
+          data-index="{{index}}"
+          bindtap="onGroupTap"
+        >
+          <view class="map-place-top">
+            <view class="map-place-address">{{item.address}}</view>
+            <view class="map-place-count">{{item.people.length}} 人</view>
+          </view>
+          <view class="map-place-sub">
+            {{item.sourceText}}<text wx:if="{{item.formatted && item.formatted !== item.address}}"> · {{item.formatted}}</text>
+          </view>
+          <view class="map-people">
+            <view
+              wx:for="{{item.people}}"
+              wx:for-item="person"
+              wx:key="id"
+              class="map-person"
+              data-id="{{person.id}}"
+              catchtap="openPerson"
+            >
+              <image class="map-avatar {{person.deceased ? 'is-deceased' : ''}}" src="{{person.avatar}}" mode="aspectFill" />
+              <text class="map-person-name">{{person.name}}</text>
+            </view>
+          </view>
+        </view>
+        <view class="map-foot">共 {{groups.length}} 个地点 · 点标记或地点查看人物</view>
+      </view>
+    </scroll-view>
+  </block>
+</view>

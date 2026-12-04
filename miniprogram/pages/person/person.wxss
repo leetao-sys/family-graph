@@ -1,0 +1,290 @@
+.person-page {
+  padding-top: 34rpx;
+}
+
+/* ---------- 人物头 ---------- */
+.person-hero {
+  display: flex;
+  align-items: flex-start;
+}
+
+.hero-portrait {
+  position: relative;
+  flex: none;
+}
+
+.hero-avatar {
+  width: 176rpx;
+  height: 176rpx;
+  border-radius: 50%;
+  border: 2rpx solid #d7cab4;
+  background: #ece3d2;
+  box-shadow: 0 10rpx 26rpx -14rpx rgba(58, 43, 21, 0.5);
+}
+
+.hero-avatar-dead {
+  border-color: #4e6b70;
+}
+
+.hero-seal {
+  position: absolute;
+  right: -6rpx;
+  bottom: 4rpx;
+  width: 46rpx;
+  height: 46rpx;
+  line-height: 44rpx;
+  text-align: center;
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 24rpx;
+  color: #fff6e8;
+  background: #a53a29;
+  transform: rotate(-4deg);
+  box-shadow: inset 0 0 0 2rpx rgba(255, 246, 232, 0.45);
+}
+
+.hero-main {
+  flex: 1;
+  min-width: 0;
+  margin-left: 28rpx;
+  padding-top: 4rpx;
+}
+
+.hero-name {
+  margin-top: 10rpx;
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 52rpx;
+  line-height: 1.25;
+  letter-spacing: 0.08em;
+  color: #1d1812;
+}
+
+.hero-dead {
+  display: inline-block;
+  margin-left: 12rpx;
+  padding: 2rpx 10rpx;
+  font-size: 22rpx;
+  letter-spacing: 0.1em;
+  color: #4e6b70;
+  border: 1rpx solid #4e6b70;
+  vertical-align: 8rpx;
+}
+
+.hero-me {
+  display: inline-block;
+  margin-left: 12rpx;
+  padding: 2rpx 10rpx;
+  font-size: 22rpx;
+  color: #a53a29;
+  border: 1rpx solid rgba(165, 58, 41, 0.5);
+  vertical-align: 8rpx;
+}
+
+.hero-life {
+  margin-top: 8rpx;
+  font-size: 25rpx;
+  letter-spacing: 0.04em;
+  color: #645a4a;
+}
+
+.hero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 14rpx;
+}
+
+.hero-tags .tag {
+  margin: 0 12rpx 10rpx 0;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 26rpx;
+}
+
+.hero-actions .btn {
+  margin: 0 14rpx 12rpx 0;
+}
+
+/* ---------- 称谓 ---------- */
+.kin-banner {
+  display: flex;
+  align-items: center;
+  margin-top: 8rpx;
+  padding: 16rpx 20rpx;
+  font-size: 25rpx;
+  color: #6e2117;
+  background: rgba(242, 222, 213, 0.62);
+  border: 1rpx solid rgba(165, 58, 41, 0.2);
+}
+
+.kin-banner-mark {
+  margin-right: 14rpx;
+  padding: 2rpx 8rpx;
+  font-size: 19rpx;
+  letter-spacing: 0.12em;
+  color: #a53a29;
+  border: 1rpx solid rgba(165, 58, 41, 0.4);
+}
+
+/* ---------- 标签页 ---------- */
+.tabs {
+  display: flex;
+  margin-top: 30rpx;
+  border-bottom: 1rpx solid #d7cab4;
+}
+
+.tab {
+  position: relative;
+  padding: 16rpx 30rpx 18rpx;
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 29rpx;
+  letter-spacing: 0.12em;
+  color: #8c806d;
+}
+
+.tab-on {
+  color: #a53a29;
+}
+
+.tab-on::after {
+  content: "";
+  position: absolute;
+  left: 26rpx;
+  right: 26rpx;
+  bottom: -1rpx;
+  height: 2rpx;
+  background: #a53a29;
+}
+
+.tab-body {
+  padding-top: 24rpx;
+}
+
+/* ---------- 资料 ---------- */
+.facts {
+  border-top: 1rpx solid #e0d5c1;
+}
+
+.fact {
+  display: flex;
+  align-items: flex-start;
+  padding: 18rpx 4rpx;
+  border-bottom: 1rpx solid #e0d5c1;
+}
+
+.fact-label {
+  flex: none;
+  width: 190rpx;
+  font-size: 25rpx;
+  color: #8c806d;
+  letter-spacing: 0.04em;
+}
+
+.fact-value {
+  flex: 1;
+  font-size: 28rpx;
+  line-height: 1.6;
+  color: #2f2820;
+  word-break: break-all;
+}
+
+.person-hidden {
+  margin-top: 16rpx;
+}
+
+.bio-card {
+  padding: 26rpx 26rpx 10rpx;
+  font-size: 28rpx;
+  line-height: 1.85;
+  color: #2f2820;
+}
+
+/* ---------- 亲属关系 ---------- */
+.rel-group-title {
+  margin: 22rpx 0 10rpx;
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 27rpx;
+  letter-spacing: 0.16em;
+  color: #645a4a;
+}
+
+.rel-list {
+  border-top: 1rpx solid #d7cab4;
+}
+
+.rel-row {
+  display: flex;
+  align-items: center;
+  padding: 18rpx 4rpx;
+  border-bottom: 1rpx solid #d7cab4;
+}
+
+.rel-row-hover {
+  background: rgba(228, 216, 195, 0.35);
+}
+
+.rel-avatar {
+  width: 72rpx;
+  height: 72rpx;
+  margin-right: 20rpx;
+}
+
+.rel-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.rel-name {
+  font-size: 30rpx;
+  letter-spacing: 0.04em;
+  color: #1d1812;
+}
+
+.rel-gu {
+  display: inline-block;
+  margin-left: 8rpx;
+  padding: 0 5rpx;
+  font-size: 18rpx;
+  line-height: 1.5;
+  color: #4e6b70;
+  border: 1rpx solid #4e6b70;
+  vertical-align: 2rpx;
+}
+
+.rel-sub {
+  margin-top: 2rpx;
+  font-size: 22rpx;
+  color: #a1937c;
+}
+
+.rel-role {
+  flex: none;
+  margin-left: 16rpx;
+  padding: 6rpx 14rpx;
+  font-size: 23rpx;
+  color: #40587a;
+  border: 1rpx solid rgba(64, 88, 122, 0.3);
+  background: rgba(64, 88, 122, 0.07);
+}
+
+.rel-empty {
+  padding: 40rpx 0;
+  text-align: center;
+  font-size: 24rpx;
+  color: #a1937c;
+}
+
+.rel-foot {
+  margin-top: 30rpx;
+  text-align: center;
+}
+
+/* ---------- 状态 ---------- */
+.person-loading {
+  padding-top: 20rpx;
+}
+
+.person-retry {
+  margin-top: 26rpx;
+}

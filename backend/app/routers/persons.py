@@ -2,7 +2,7 @@ import io
 import os
 import secrets
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import func, or_, select
@@ -11,9 +11,11 @@ from sqlalchemy.orm import Session
 from .. import audit
 from ..config import settings
 from ..db import get_db
-from ..deps import admin_user, current_user
+from ..deps import admin_user, current_user, user_from_token
+from ..geocode import geocode_addresses, has_key, person_addresses
 from ..models import Person, Relationship, User
 from ..schemas import PersonCreateIn, PersonIn
+from ..security import COOKIE_NAME
 from ..services import (
     can_edit_relationship,
     derived_siblings,
@@ -165,7 +167,12 @@ def person_relationships(pid: int, user: User = Depends(current_user), db: Sessi
 
 
 @router.post("/persons", status_code=201)
-def create_person(body: PersonCreateIn, user: User = Depends(admin_user), db: Session = Depends(get_db)):
+def create_person(
+    body: PersonCreateIn,
+    background: BackgroundTasks,
+    user: User = Depends(admin_user),
+    db: Session = Depends(get_db),
+):
     if not (body.surname or body.given_name):
         raise HTTPException(422, "请填写姓名")
     if body.father_id and body.father_id == body.mother_id:
@@ -208,17 +215,27 @@ def create_person(body: PersonCreateIn, user: User = Depends(admin_user), db: Se
         db.rollback()
         raise HTTPException(409, {"warnings": warnings})
     db.commit()
+    addresses = person_addresses(p)
+    if addresses and has_key(db):
+        background.add_task(geocode_addresses, addresses, user.id)
     return person_full(db, p, user)
 
 
 @router.put("/persons/{pid}")
-def update_person(pid: int, body: PersonIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def update_person(
+    pid: int,
+    body: PersonIn,
+    background: BackgroundTasks,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
     p = require_person(db, pid)
     if user.role != "admin" and user.person_id != pid:
         raise HTTPException(403, "只能修改自己的资料")
     if not (body.surname or body.given_name):
         raise HTTPException(422, "请填写姓名")
     before = audit.snapshot(p)
+    before_addresses = set(person_addresses(p))
     data = body.model_dump(exclude_unset=True)
     if "privacy" in data:
         p.privacy = {**(p.privacy or {}), **(data.pop("privacy") or {})}
@@ -228,6 +245,9 @@ def update_person(pid: int, body: PersonIn, user: User = Depends(current_user), 
         p.is_living = False
     audit.record(db, user, "update", "person", p.id, f"修改人物 {p.name}", before, audit.snapshot(p))
     db.commit()
+    new_addresses = [a for a in person_addresses(p) if a not in before_addresses]
+    if new_addresses and has_key(db):
+        background.add_task(geocode_addresses, new_addresses, user.id)
     return person_full(db, p, user)
 
 
@@ -308,7 +328,17 @@ def _remove_avatar_files(name: str) -> None:
 
 
 @router.get("/media/avatars/{filename}")
-def get_avatar(filename: str, user: User = Depends(current_user)):
+def get_avatar(
+    filename: str,
+    request: Request,
+    token: str | None = Query(None, description="小程序 <image> 无法带请求头，用查询参数传会话"),
+    db: Session = Depends(get_db),
+):
+    # 小程序里 <image src> 不能加 Authorization 头，因此额外接受 ?token=<jwt>；
+    # Web 端仍用 Cookie，行为不变。
+    viewer = user_from_token(db, token) if token else user_from_token(db, request.cookies.get(COOKIE_NAME))
+    if not viewer:
+        raise HTTPException(401, "未登录或登录已过期")
     if not filename.endswith(".webp") or "/" in filename or "\\" in filename or ".." in filename:
         raise HTTPException(404)
     path = os.path.join(_avatar_dir(), filename)

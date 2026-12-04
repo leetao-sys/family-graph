@@ -4,7 +4,7 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from .. import audit, csv_import
 from ..db import get_db
 from ..deps import admin_user, current_user
+from ..geocode import geocode_addresses, has_key, missing_addresses
 from ..models import Article, AuditLog, KinshipRule, Person, Place, RelationType, Relationship, Setting, User, utcnow
 from ..schemas import KinshipRuleIn, SettingsIn, UserCreateIn, UserUpdateIn
 from ..security import hash_password, validate_password_strength
@@ -452,26 +453,68 @@ DEFAULT_SETTINGS = {
     "relation_confirm_required": "false",
     "amap_key": "",
     "amap_security_code": "",
+    "amap_web_key": "",
+    "wechat_appid": "wxa9b6ee216b561997",
+    "wechat_secret": "",
+    "icp_number": "",
+    "icp_url": "https://beian.miit.gov.cn/",
+    "show_test_account": "false",
+    "test_account_username": "",
+    "test_account_password": "",
+    "test_account_note": "演示账号，数据为测试数据，请勿录入真实信息",
 }
+
+
+def _all_settings(db: Session) -> dict[str, str]:
+    values = dict(DEFAULT_SETTINGS)
+    values.update({s.key: s.value for s in db.scalars(select(Setting))})
+    return values
 
 
 @router.get("/settings")
 def get_settings(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    values = dict(DEFAULT_SETTINGS)
-    values.update({s.key: s.value for s in db.scalars(select(Setting))})
-    return {
+    values = _all_settings(db)
+    out = {
         "site_name": values["site_name"],
         "relation_confirm_required": values["relation_confirm_required"] == "true",
         # 高德 JS API 的 Key 与安全密钥需下发到浏览器使用（高德的加载方式即如此），仅登录用户可见
         "amap_key": values["amap_key"],
         "amap_security_code": values["amap_security_code"],
+        "icp_number": values["icp_number"],
+        "icp_url": values["icp_url"],
+        "show_test_account": values["show_test_account"] == "true",
+        "test_account_username": values["test_account_username"],
+        "test_account_password": values["test_account_password"],
+        "test_account_note": values["test_account_note"],
     }
+    # Web 服务 Key 只给管理员，不能下发给普通登录用户
+    if user.role == "admin":
+        out["amap_web_key"] = values["amap_web_key"]
+        out["wechat_appid"] = values["wechat_appid"]
+        out["wechat_secret"] = values["wechat_secret"]
+    return out
 
 
 @router.get("/public/settings")
 def public_settings(db: Session = Depends(get_db)):
-    s = db.get(Setting, "site_name")
-    return {"site_name": s.value if s else DEFAULT_SETTINGS["site_name"]}
+    """未登录也能读的配置：站点名、备案信息，以及（可选）登录页展示的测试账号。
+
+    注意：开启 show_test_account 后，测试账号的用户名与密码会公开在登录页，
+    只应填写专供验收 / 演示的低权限账号。
+    """
+    values = _all_settings(db)
+    out: dict = {
+        "site_name": values["site_name"],
+        "icp_number": values["icp_number"],
+        "icp_url": values["icp_url"],
+    }
+    if values["show_test_account"] == "true" and values["test_account_username"]:
+        out["test_account"] = {
+            "username": values["test_account_username"],
+            "password": values["test_account_password"],
+            "note": values["test_account_note"],
+        }
+    return out
 
 
 @router.put("/settings")
@@ -486,9 +529,30 @@ def put_settings(body: SettingsIn, admin: User = Depends(admin_user), db: Sessio
     logged = body.model_dump(exclude_none=True)
     if logged.get("amap_security_code"):
         logged["amap_security_code"] = "******"
+    if logged.get("amap_web_key"):
+        logged["amap_web_key"] = "******"
+    if logged.get("wechat_secret"):
+        logged["wechat_secret"] = "******"
+    if logged.get("test_account_password"):
+        logged["test_account_password"] = "******"
     audit.record(db, admin, "update", "settings", None, "修改系统设置", after=logged)
     db.commit()
     return get_settings(admin, db)
+
+
+@router.post("/admin/geocode-missing")
+def geocode_missing(
+    background: BackgroundTasks,
+    admin: User = Depends(admin_user),
+    db: Session = Depends(get_db),
+):
+    """把人物地址里还没有坐标的，排队做一次高德 Web 服务地理编码。"""
+    if not has_key(db):
+        raise HTTPException(400, "请先在系统设置中填写高德 Web 服务 Key")
+    missing = missing_addresses(db)
+    if missing:
+        background.add_task(geocode_addresses, missing, admin.id)
+    return {"queued": len(missing), "message": f"已排队补全 {len(missing)} 个地址"}
 
 
 @router.get("/admin/summary")

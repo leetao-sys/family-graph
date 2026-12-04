@@ -40,6 +40,16 @@ class ChangePasswordIn(BaseModel):
     new_password: str = Field(max_length=128)
 
 
+class WechatLoginIn(BaseModel):
+    code: str = Field(min_length=1, max_length=256)
+
+
+class WechatBindIn(BaseModel):
+    bind_token: str = Field(min_length=1, max_length=2048)
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=128)
+
+
 class PersonIn(BaseModel):
     surname: str = Field(default="", max_length=32)
     given_name: str = Field(default="", max_length=64)
@@ -205,6 +215,29 @@ class SettingsIn(BaseModel):
     relation_confirm_required: bool | None = None
     amap_key: str | None = Field(default=None, max_length=64, pattern=r"^[A-Za-z0-9]*$")
     amap_security_code: str | None = Field(default=None, max_length=64, pattern=r"^[A-Za-z0-9]*$")
+    # 高德 Web 服务 Key：只在后端做地理编码，绝不下发浏览器
+    amap_web_key: str | None = Field(default=None, max_length=64, pattern=r"^[A-Za-z0-9]*$")
+    # 微信小程序 OpenID 登录：Secret 只存后端
+    wechat_appid: str | None = Field(default=None, max_length=64, pattern=r"^[A-Za-z0-9]*$")
+    wechat_secret: str | None = Field(default=None, max_length=128, pattern=r"^[A-Za-z0-9]*$")
+    # 备案信息：显示在网页页脚与登录页，链接需可点击跳转
+    icp_number: str | None = Field(default=None, max_length=64)
+    icp_url: str | None = Field(default=None, max_length=255)
+    # 测试账号：开启后登录页会公开展示，仅用于验收 / 演示，请勿填真实账号
+    show_test_account: bool | None = None
+    test_account_username: str | None = Field(default=None, max_length=64)
+    test_account_password: str | None = Field(default=None, max_length=128)
+    test_account_note: str | None = Field(default=None, max_length=200)
+
+    @field_validator("icp_url")
+    @classmethod
+    def _icp_url(cls, v: str | None):
+        if v in (None, ""):
+            return v
+        v = v.strip()
+        if not v.startswith(("http://", "https://")):
+            raise ValueError("备案链接需以 http:// 或 https:// 开头")
+        return v
 
 
 class PlaceIn(BaseModel):

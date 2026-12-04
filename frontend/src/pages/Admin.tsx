@@ -999,27 +999,131 @@ function AdminData() {
 }
 
 /* ---------------- 系统设置 ---------------- */
+type SettingsForm = {
+  site_name: string;
+  relation_confirm_required: boolean;
+  amap_key: string;
+  amap_security_code: string;
+  amap_web_key: string;
+  wechat_appid: string;
+  wechat_secret: string;
+  icp_number: string;
+  icp_url: string;
+  show_test_account: boolean;
+  test_account_username: string;
+  test_account_password: string;
+  test_account_note: string;
+};
+
 function AdminSettings() {
   const toast = useToast();
-  const [s, setS] = useState<{ site_name: string; relation_confirm_required: boolean; amap_key: string; amap_security_code: string } | null>(null);
+  const { reloadSettings } = useAuth();
+  const [s, setS] = useState<SettingsForm | null>(null);
+  const [geoBusy, setGeoBusy] = useState(false);
   useEffect(() => {
-    get("/api/settings").then(setS);
+    get<SettingsForm>("/api/settings").then(setS);
   }, []);
   if (!s) return <ListSkeleton />;
   const save = async () => {
     try {
-      setS(await put("/api/settings", s));
-      toast("success", "设置已保存，站点名称刷新页面后生效");
+      setS(await put<SettingsForm>("/api/settings", s));
+      await reloadSettings();
+      toast("success", "设置已保存，页脚与登录页已更新");
     } catch (e) {
       toast("error", (e as Error).message);
     }
   };
+  const fillCoords = async () => {
+    if (geoBusy) return;
+    setGeoBusy(true);
+    try {
+      const r = await post<{ queued: number }>("/api/admin/geocode-missing");
+      toast("success", `已排队补全 ${r.queued} 个地址，稍后刷新地图即可`);
+    } catch (e) {
+      toast("error", (e as Error).message);
+    } finally {
+      setGeoBusy(false);
+    }
+  };
   return (
-    <div className="card card-body stack" style={{ maxWidth: 560 }}>
+    <div className="card card-body stack" style={{ maxWidth: 620 }}>
       <div className="field">
         <label>站点名称</label>
         <input className="input" value={s.site_name} onChange={(e) => setS({ ...s, site_name: e.target.value })} />
       </div>
+
+      <fieldset>
+        <legend>备案信息（显示在页面底部与登录页）</legend>
+        <div className="stack">
+          <div className="muted small">
+            填写 ICP 备案号后，网页底部与登录页会显示备案信息；链接默认指向工信部备案系统，可改成你的备案详情页。
+          </div>
+          <div className="field">
+            <label>备案号</label>
+            <input
+              className="input"
+              value={s.icp_number}
+              onChange={(e) => setS({ ...s, icp_number: e.target.value.trim() })}
+              placeholder="如：粤ICP备2026000000号-1"
+            />
+          </div>
+          <div className="field">
+            <label>备案链接</label>
+            <input
+              className="input"
+              value={s.icp_url}
+              onChange={(e) => setS({ ...s, icp_url: e.target.value.trim() })}
+              placeholder="https://beian.miit.gov.cn/"
+              autoComplete="off"
+            />
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>登录页测试账号</legend>
+        <div className="stack">
+          <div className="alert warning small">
+            开启后，<b>用户名与密码会公开显示在登录页</b>，任何访问者都能看到。请只填专供验收/演示的低权限账号，不要填真实成员账号。
+          </div>
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              checked={s.show_test_account}
+              onChange={(e) => setS({ ...s, show_test_account: e.target.checked })}
+            />
+            在登录页展示测试账号
+          </label>
+          <div className="field">
+            <label>账号</label>
+            <input
+              className="input"
+              value={s.test_account_username}
+              onChange={(e) => setS({ ...s, test_account_username: e.target.value.trim() })}
+              autoComplete="off"
+            />
+          </div>
+          <div className="field">
+            <label>密码</label>
+            <input
+              className="input"
+              value={s.test_account_password}
+              onChange={(e) => setS({ ...s, test_account_password: e.target.value })}
+              autoComplete="off"
+            />
+          </div>
+          <div className="field">
+            <label>说明</label>
+            <input
+              className="input"
+              value={s.test_account_note}
+              onChange={(e) => setS({ ...s, test_account_note: e.target.value })}
+              placeholder="如：演示账号，数据为测试数据"
+            />
+          </div>
+        </div>
+      </fieldset>
+
       <fieldset>
         <legend>高德地图（族谱 → 地图）</legend>
         <div className="stack">
@@ -1037,6 +1141,66 @@ function AdminSettings() {
           </div>
         </div>
       </fieldset>
+
+      <fieldset>
+        <legend>地理编码（后端，地图坐标）</legend>
+        <div className="stack">
+          <div className="muted small">
+            这里是高德 <strong>Web 服务</strong>类型的 Key，只保存在后端，用于把人物地址转成经纬度，
+            不会下发到浏览器。与上面的 JS API Key 不是同一个。
+          </div>
+          <div className="field">
+            <label>Web 服务 Key</label>
+            <input
+              className="input"
+              value={s.amap_web_key || ""}
+              onChange={(e) => setS({ ...s, amap_web_key: e.target.value.trim() })}
+              autoComplete="off"
+              placeholder="在高德控制台创建 Web服务 Key"
+            />
+          </div>
+          <div>
+            <button className="btn btn-sm" type="button" onClick={fillCoords} disabled={geoBusy}>
+              {geoBusy ? "补全中…" : "补全缺失坐标"}
+            </button>
+            <span className="muted small" style={{ marginLeft: 10 }}>
+              批量处理历史人物地址；只补没有坐标的地址，已有的不重复请求。
+            </span>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>微信登录（OpenID）</legend>
+        <div className="stack">
+          <div className="muted small">
+            个人主体小程序也可以使用：用户首次用微信登录时绑定已有家族账号，之后可直接微信一键登录。
+            AppSecret 只保存在后端，不会下发小程序。
+          </div>
+          <div className="field">
+            <label>小程序 AppID</label>
+            <input
+              className="input"
+              value={s.wechat_appid || ""}
+              onChange={(e) => setS({ ...s, wechat_appid: e.target.value.trim() })}
+              autoComplete="off"
+              placeholder="wxa9b6ee216b561997"
+            />
+          </div>
+          <div className="field">
+            <label>小程序 AppSecret</label>
+            <input
+              className="input"
+              type="password"
+              value={s.wechat_secret || ""}
+              onChange={(e) => setS({ ...s, wechat_secret: e.target.value.trim() })}
+              autoComplete="new-password"
+              placeholder="微信公众平台 → 开发管理 → 开发设置"
+            />
+          </div>
+        </div>
+      </fieldset>
+
       <div><button className="btn btn-primary" onClick={save}>保存</button></div>
     </div>
   );

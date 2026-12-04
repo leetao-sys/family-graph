@@ -43,7 +43,7 @@ function pageTitle(path: string) {
 }
 
 export default function AppShell({ children }: { children: ReactNode }) {
-  const { user, siteName, logout } = useAuth();
+  const { user, siteName, settings, logout } = useAuth();
   const nav = useNavigate();
   const loc = useLocation();
   const [theme, setTheme] = useTheme();
@@ -182,7 +182,26 @@ export default function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
         </header>
-        <main className="main">{children}</main>
+        <main className="main">
+          {children}
+          <footer className="app-footer">
+            <span>{siteName || "家族关系图谱"}</span>
+            <span className="app-footer-sep">·</span>
+            <span>家族内部使用</span>
+            {settings.icp_number && (
+              <>
+                <span className="app-footer-sep">·</span>
+                <a
+                  href={settings.icp_url || "https://beian.miit.gov.cn/"}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {settings.icp_number}
+                </a>
+              </>
+            )}
+          </footer>
+        </main>
       </div>
 
       <nav className="mobile-nav" aria-label="底部导航">

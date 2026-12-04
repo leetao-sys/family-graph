@@ -6,13 +6,39 @@ from .models import User
 from .security import COOKIE_NAME, decode_token
 
 
-def _load_user(request: Request, db: Session) -> User:
-    token = request.cookies.get(COOKIE_NAME)
+def bearer_token(request: Request) -> str | None:
+    """小程序等非浏览器客户端没有 Cookie，用请求头传会话。
+
+    支持 `Authorization: Bearer <token>` 与 `X-Auth-Token: <token>` 两种写法；
+    Web 端继续走 HttpOnly Cookie，两者互不影响。
+    """
+    raw = request.headers.get("authorization") or ""
+    if raw[:7].lower() == "bearer ":
+        token = raw[7:].strip()
+        if token:
+            return token
+    return request.headers.get("x-auth-token") or None
+
+
+def user_from_token(db: Session, token: str | None) -> User | None:
+    """校验 token 并返回有效用户；失效、停用、改密后旧 token 一律返回 None。"""
     payload = decode_token(token) if token else None
     if not payload:
-        raise HTTPException(401, "未登录或登录已过期")
-    user = db.get(User, int(payload["sub"]))
+        return None
+    try:
+        user_id = int(payload["sub"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    user = db.get(User, user_id)
     if not user or not user.is_active or user.token_version != payload.get("tv"):
+        return None
+    return user
+
+
+def _load_user(request: Request, db: Session) -> User:
+    token = bearer_token(request) or request.cookies.get(COOKIE_NAME)
+    user = user_from_token(db, token)
+    if not user:
         raise HTTPException(401, "未登录或登录已过期")
     return user
 

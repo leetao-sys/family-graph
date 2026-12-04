@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "关系",
+  "navigationBarBackgroundColor": "#f2ebdc",
+  "navigationBarTextStyle": "black",
+  "disableScroll": true,
+  "usingComponents": {
+    "person-picker": "/components/person-picker/index"
+  }
+}

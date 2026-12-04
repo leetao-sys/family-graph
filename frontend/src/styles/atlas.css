@@ -105,6 +105,7 @@
   opacity: 0.72;
   transition:
     opacity 220ms ease,
+    stroke 220ms ease,
     stroke-width 220ms ease;
 }
 .atlas-edge.is-spouse {
@@ -129,7 +130,20 @@
 }
 .atlas-edge.is-hot {
   opacity: 1;
-  stroke-width: 2.1;
+  stroke-width: 2.4;
+  stroke: color-mix(in srgb, var(--ink) 78%, var(--kin));
+}
+.atlas-edge.is-spouse.is-hot {
+  stroke: color-mix(in srgb, var(--cinnabar) 92%, var(--ink));
+}
+.atlas-edge.is-sibling.is-hot {
+  stroke: color-mix(in srgb, var(--indigo) 80%, var(--ink));
+}
+.atlas-edge.is-social.is-hot {
+  stroke: color-mix(in srgb, var(--social) 88%, var(--ink));
+}
+.atlas-edge.is-derived.is-hot {
+  stroke: color-mix(in srgb, var(--ink) 64%, var(--kin));
 }
 .atlas-edge.is-outer {
   opacity: 0;

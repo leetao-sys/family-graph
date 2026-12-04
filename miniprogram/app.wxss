@@ -1,0 +1,409 @@
+/**
+ * 纸谱 · 墨线 —— 小程序端设计令牌与基础组件样式。
+ * 与 Web 端 frontend/src/styles/base.css 保持同一套配色与气质。
+ */
+page {
+  --paper: #f2ebdc;
+  --paper-2: #ece3d2;
+  --paper-3: #e4d8c3;
+  --card: #fbf6ea;
+  --ink: #1d1812;
+  --ink-2: #3b3328;
+  --ink-3: #645a4a;
+  --ink-4: #8c806d;
+  --line: #d7cab4;
+  --line-2: #bdae94;
+  --cinnabar: #a53a29;
+  --cinnabar-2: #86291c;
+  --cinnabar-soft: #f2ded5;
+  --jade: #4f6655;
+  --indigo: #40587a;
+  --indigo-soft: #dde3ea;
+  --male: #40587a;
+  --female: #9a4f5f;
+  --deceased: #4e6b70;
+  --gold: #a5824b;
+
+  background: var(--paper);
+  color: var(--ink);
+  font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-size: 30rpx;
+  line-height: 1.65;
+  letter-spacing: 0.02em;
+  -webkit-font-smoothing: antialiased;
+}
+
+view,
+text,
+input,
+textarea,
+button,
+scroll-view,
+image {
+  box-sizing: border-box;
+}
+
+.serif {
+  font-family: "Songti SC", "STSong", "Source Han Serif SC", "SimSun", serif;
+}
+
+.num {
+  font-family: "Georgia", "Times New Roman", "Songti SC", serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--ink-3);
+}
+
+.tiny {
+  font-size: 22rpx;
+}
+
+.small {
+  font-size: 26rpx;
+}
+
+.hairline {
+  height: 1rpx;
+  background: var(--line);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.page {
+  min-height: 100vh;
+  padding: 24rpx 28rpx calc(40rpx + env(safe-area-inset-bottom));
+  background:
+    radial-gradient(120% 60% at 6% -6%, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0) 62%),
+    linear-gradient(180deg, #f5eee1 0%, var(--paper) 34%, #efe6d4 100%);
+  background-attachment: fixed;
+}
+
+/* 题签 */
+.kicker {
+  display: flex;
+  align-items: center;
+  font-size: 22rpx;
+  letter-spacing: 0.3em;
+  color: var(--ink-3);
+  text-transform: uppercase;
+}
+
+.kicker::before {
+  content: "";
+  width: 34rpx;
+  height: 2rpx;
+  margin-right: 14rpx;
+  background: var(--cinnabar);
+  opacity: 0.85;
+}
+
+.title {
+  font-family: "Songti SC", "STSong", "Source Han Serif SC", serif;
+  font-weight: 600;
+  font-size: 40rpx;
+  letter-spacing: 0.06em;
+  line-height: 1.35;
+}
+
+.subtitle {
+  font-family: "Songti SC", "STSong", "Source Han Serif SC", serif;
+  font-size: 30rpx;
+  letter-spacing: 0.04em;
+  color: var(--ink-2);
+}
+
+/* 纸卡 */
+.card {
+  position: relative;
+  background: var(--card);
+  border: 1rpx solid var(--line);
+  box-shadow: 0 2rpx 0 rgba(255, 255, 255, 0.6), 0 2rpx 10rpx rgba(58, 43, 21, 0.05);
+}
+
+/* 朱砂印 */
+.seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64rpx;
+  height: 64rpx;
+  flex: none;
+  color: #fff6e8;
+  background: var(--cinnabar);
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 34rpx;
+  line-height: 1;
+  border-radius: 2rpx;
+  box-shadow: inset 0 0 0 2rpx rgba(255, 246, 232, 0.42), inset 0 0 0 6rpx var(--cinnabar);
+}
+
+/* 按钮 */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 84rpx;
+  padding: 0 34rpx;
+  border: 1rpx solid var(--line-2);
+  border-radius: 2rpx;
+  background: rgba(255, 252, 244, 0.75);
+  color: var(--ink-2);
+  font-size: 29rpx;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+.btn::after {
+  border: none;
+}
+
+.btn-primary {
+  background: var(--cinnabar);
+  border-color: var(--cinnabar);
+  color: #fdf7eb;
+}
+
+.btn-primary[disabled] {
+  background: #c9a79c;
+  border-color: #c9a79c;
+  color: #fff6e8;
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--cinnabar);
+}
+
+.btn-sm {
+  height: 64rpx;
+  padding: 0 24rpx;
+  font-size: 25rpx;
+}
+
+.btn-block {
+  display: flex;
+  width: 100%;
+}
+
+/* 表单 */
+.field {
+  display: flex;
+  align-items: center;
+  min-height: 96rpx;
+  padding: 0 26rpx;
+  margin-bottom: 22rpx;
+  background: rgba(255, 252, 244, 0.86);
+  border: 1rpx solid var(--line);
+}
+
+.field-label {
+  width: 150rpx;
+  flex: none;
+  color: var(--ink-3);
+  font-size: 27rpx;
+}
+
+.field-input {
+  flex: 1;
+  min-height: 60rpx;
+  font-size: 30rpx;
+  color: var(--ink);
+}
+
+.field-placeholder {
+  color: var(--ink-4);
+}
+
+/* 搜索框 */
+.search {
+  display: flex;
+  align-items: center;
+  height: 78rpx;
+  padding: 0 24rpx;
+  background: rgba(255, 252, 244, 0.82);
+  border: 1rpx solid var(--line);
+  border-radius: 2rpx;
+}
+
+.search-input {
+  flex: 1;
+  font-size: 28rpx;
+  color: var(--ink);
+}
+
+.search-icon {
+  width: 30rpx;
+  height: 30rpx;
+  margin-right: 16rpx;
+  border: 2rpx solid var(--ink-4);
+  border-radius: 50%;
+  position: relative;
+  flex: none;
+}
+
+.search-icon::after {
+  content: "";
+  position: absolute;
+  right: -9rpx;
+  bottom: -7rpx;
+  width: 14rpx;
+  height: 2rpx;
+  background: var(--ink-4);
+  transform: rotate(45deg);
+}
+
+/* 标签 */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  height: 40rpx;
+  padding: 0 14rpx;
+  border: 1rpx solid var(--line-2);
+  border-radius: 2rpx;
+  font-size: 21rpx;
+  color: var(--ink-3);
+  letter-spacing: 0.04em;
+}
+
+.tag-primary {
+  color: var(--cinnabar);
+  border-color: rgba(165, 58, 41, 0.4);
+  background: var(--cinnabar-soft);
+}
+
+.tag-kin {
+  color: var(--indigo);
+  border-color: rgba(64, 88, 122, 0.32);
+  background: rgba(64, 88, 122, 0.08);
+}
+
+.tag-social {
+  color: var(--gold);
+  border-color: rgba(165, 130, 75, 0.35);
+  background: rgba(165, 130, 75, 0.08);
+}
+
+/* 空态 / 载入 / 错误 */
+.empty {
+  padding: 120rpx 40rpx;
+  text-align: center;
+  color: var(--ink-3);
+}
+
+.empty-title {
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 34rpx;
+  letter-spacing: 0.16em;
+  color: var(--ink-2);
+  margin-bottom: 16rpx;
+}
+
+.empty-hint {
+  font-size: 25rpx;
+  color: var(--ink-4);
+  line-height: 1.8;
+}
+
+.loading {
+  padding: 100rpx 0;
+  text-align: center;
+  color: var(--ink-4);
+  font-size: 26rpx;
+  letter-spacing: 0.2em;
+}
+
+.skeleton {
+  height: 120rpx;
+  margin-bottom: 18rpx;
+  background: linear-gradient(90deg, rgba(228, 216, 195, 0.5), rgba(244, 237, 225, 0.9), rgba(228, 216, 195, 0.5));
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+
+/* 头像 */
+.avatar {
+  border-radius: 50%;
+  background: var(--paper-3);
+  flex: none;
+  overflow: hidden;
+}
+
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.avatar-deceased {
+  opacity: 0.92;
+}
+
+/* 列表行 */
+.list-row {
+  display: flex;
+  align-items: center;
+  min-height: 104rpx;
+  padding: 18rpx 22rpx;
+  border-bottom: 1rpx solid var(--line);
+  background: rgba(255, 252, 244, 0.55);
+}
+
+.list-row:last-child {
+  border-bottom: none;
+}
+
+.list-title {
+  font-size: 30rpx;
+  color: var(--ink);
+  letter-spacing: 0.04em;
+}
+
+.list-sub {
+  margin-top: 4rpx;
+  font-size: 23rpx;
+  color: var(--ink-4);
+}
+
+/* 分隔标题 */
+.section-title {
+  display: flex;
+  align-items: center;
+  margin: 36rpx 0 18rpx;
+}
+
+.section-title .text {
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 30rpx;
+  letter-spacing: 0.14em;
+  color: var(--ink-2);
+}
+
+.section-title .line {
+  flex: 1;
+  height: 1rpx;
+  margin-left: 18rpx;
+  background: linear-gradient(90deg, var(--line), rgba(215, 202, 180, 0));
+}
+
+.safe-bottom {
+  height: env(safe-area-inset-bottom);
+}

@@ -1,0 +1,130 @@
+.persons-page {
+  padding-top: 30rpx;
+}
+
+.persons-head {
+  padding: 0 4rpx;
+}
+
+.persons-title {
+  margin-top: 14rpx;
+  font-size: 52rpx;
+  letter-spacing: 0.2em;
+}
+
+.persons-desc {
+  margin-top: 8rpx;
+  letter-spacing: 0.04em;
+}
+
+.persons-search {
+  margin: 26rpx 0 10rpx;
+}
+
+.persons-clear {
+  flex: none;
+  padding-left: 16rpx;
+  font-size: 24rpx;
+  color: #a53a29;
+}
+
+.persons-error {
+  margin: 20rpx 0;
+  padding: 20rpx 24rpx;
+  font-size: 25rpx;
+  color: #a53a29;
+  background: rgba(242, 222, 213, 0.6);
+  border: 1rpx solid rgba(165, 58, 41, 0.25);
+}
+
+.persons-list {
+  margin-top: 8rpx;
+  border-top: 1rpx solid #d7cab4;
+}
+
+.person-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 24rpx 6rpx;
+  border-bottom: 1rpx solid #d7cab4;
+}
+
+.person-item-hover {
+  background: rgba(228, 216, 195, 0.4);
+}
+
+.person-item-seal {
+  position: absolute;
+  left: -8rpx;
+  top: 22rpx;
+  width: 34rpx;
+  height: 34rpx;
+  line-height: 34rpx;
+  text-align: center;
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 18rpx;
+  color: rgba(165, 58, 41, 0.32);
+  border: 1rpx solid rgba(165, 58, 41, 0.22);
+  transform: rotate(-3deg);
+}
+
+.person-item-avatar {
+  width: 84rpx;
+  height: 84rpx;
+  margin: 0 22rpx 0 34rpx;
+}
+
+.person-item-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.person-item-name {
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 33rpx;
+  letter-spacing: 0.08em;
+  color: #1d1812;
+}
+
+.person-gu {
+  display: inline-block;
+  margin-left: 10rpx;
+  padding: 0 6rpx;
+  font-size: 19rpx;
+  line-height: 1.5;
+  color: #4e6b70;
+  border: 1rpx solid #4e6b70;
+  vertical-align: 3rpx;
+}
+
+.person-item-sub {
+  margin-top: 4rpx;
+  font-size: 24rpx;
+  color: #8c806d;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.person-item-gen {
+  margin-top: 2rpx;
+  font-size: 21rpx;
+  color: #a1937c;
+  letter-spacing: 0.06em;
+}
+
+.person-item-arrow {
+  flex: none;
+  margin-left: 12rpx;
+  font-size: 34rpx;
+  color: #c0b198;
+}
+
+.persons-end {
+  padding: 34rpx 0 10rpx;
+  text-align: center;
+  font-size: 21rpx;
+  letter-spacing: 0.2em;
+  color: #b3a690;
+}

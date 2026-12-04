@@ -1,0 +1,220 @@
+.kin-page {
+  padding-top: 34rpx;
+}
+
+.kin-title {
+  margin-top: 14rpx;
+  font-size: 48rpx;
+  letter-spacing: 0.18em;
+}
+
+.kin-desc {
+  margin-top: 10rpx;
+  line-height: 1.8;
+}
+
+/* 两个人 */
+.pair {
+  display: flex;
+  align-items: center;
+  margin-top: 40rpx;
+}
+
+.pair-side {
+  flex: 1;
+  min-width: 0;
+  padding: 28rpx 18rpx 22rpx;
+  text-align: center;
+  background: rgba(255, 252, 244, 0.8);
+  border: 1rpx solid #d7cab4;
+}
+
+.pair-hover {
+  background: rgba(236, 227, 210, 0.8);
+}
+
+.pair-empty {
+  border-style: dashed;
+}
+
+.pair-avatar {
+  width: 108rpx;
+  height: 108rpx;
+  border-radius: 50%;
+  border: 1rpx solid #d7cab4;
+  background: #ece3d2;
+}
+
+.pair-placeholder {
+  width: 108rpx;
+  height: 108rpx;
+  margin: 0 auto;
+  line-height: 104rpx;
+  border-radius: 50%;
+  border: 1rpx dashed #bdae94;
+  color: #b3a690;
+  font-size: 44rpx;
+}
+
+.pair-name {
+  margin-top: 14rpx;
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 32rpx;
+  letter-spacing: 0.08em;
+  color: #1d1812;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pair-sub {
+  margin-top: 4rpx;
+  font-size: 21rpx;
+  color: #a1937c;
+}
+
+.pair-swap {
+  flex: none;
+  width: 72rpx;
+  height: 72rpx;
+  margin: 0 14rpx;
+  line-height: 68rpx;
+  text-align: center;
+  font-size: 34rpx;
+  color: #a53a29;
+  border: 1rpx solid rgba(165, 58, 41, 0.35);
+  border-radius: 50%;
+  background: rgba(242, 222, 213, 0.5);
+}
+
+.kin-error {
+  margin-top: 26rpx;
+  padding: 18rpx 22rpx;
+  font-size: 25rpx;
+  color: #a53a29;
+  background: rgba(242, 222, 213, 0.6);
+  border: 1rpx solid rgba(165, 58, 41, 0.22);
+}
+
+/* 结果 */
+.result {
+  margin-top: 34rpx;
+  padding: 30rpx 30rpx 26rpx;
+}
+
+.result-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.result-who {
+  font-size: 25rpx;
+  color: #8c806d;
+  letter-spacing: 0.04em;
+  margin-right: 16rpx;
+}
+
+.result-term {
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 56rpx;
+  line-height: 1.25;
+  letter-spacing: 0.12em;
+  color: #a53a29;
+}
+
+.result-suffix {
+  margin-left: 8rpx;
+  font-size: 25rpx;
+  color: #8c806d;
+}
+
+.result-hair {
+  height: 1rpx;
+  margin: 20rpx 0;
+  background: #e2d7c2;
+}
+
+.result-reverse .result-term-sm {
+  font-size: 40rpx;
+  color: #40587a;
+}
+
+.kin-miss {
+  margin-top: 20rpx;
+  padding: 20rpx 24rpx;
+  font-size: 25rpx;
+  color: #8c806d;
+  background: rgba(236, 227, 210, 0.6);
+}
+
+/* 路径 */
+.path {
+  margin-bottom: 18rpx;
+  padding: 24rpx 26rpx;
+}
+
+.path-head {
+  display: flex;
+  align-items: baseline;
+}
+
+.path-term {
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 32rpx;
+  letter-spacing: 0.1em;
+  color: #2a231a;
+}
+
+.path-desc {
+  margin-left: 16rpx;
+  font-size: 22rpx;
+  color: #a1937c;
+}
+
+.path-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 16rpx;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  padding: 6rpx 12rpx;
+  margin: 0 4rpx 8rpx 0;
+  border: 1rpx solid #d7cab4;
+  background: rgba(255, 252, 244, 0.7);
+}
+
+.step-label {
+  font-size: 21rpx;
+  color: #a53a29;
+}
+
+.step-name {
+  margin-left: 6rpx;
+  font-size: 21rpx;
+  color: #645a4a;
+}
+
+.step-arrow {
+  margin: 0 6rpx 8rpx;
+  font-size: 20rpx;
+  color: #b3a690;
+}
+
+.kin-copy {
+  margin-top: 12rpx;
+  display: flex;
+  justify-content: center;
+}
+
+.kin-note {
+  margin-top: 44rpx;
+  padding: 0 8rpx;
+  font-size: 21rpx;
+  line-height: 1.9;
+  color: #a1937c;
+}

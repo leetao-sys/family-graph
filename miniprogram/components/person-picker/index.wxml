@@ -1,0 +1,50 @@
+<view class="picker-mask {{visible ? 'show' : ''}}" bindtap="onClose" catchtouchmove="noop">
+  <view class="picker-sheet" catchtap="noop">
+    <view class="picker-head">
+      <text class="picker-title">{{title}}</text>
+      <text class="picker-close" bindtap="onClose">关闭</text>
+    </view>
+    <view class="picker-search search">
+      <view class="search-icon"></view>
+      <input
+        class="search-input"
+        value="{{q}}"
+        placeholder="搜索姓名 / 曾用名 / 字号"
+        placeholder-class="field-placeholder"
+        confirm-type="search"
+        bindinput="onInput"
+        bindconfirm="onConfirm"
+        focus="{{visible}}"
+      />
+    </view>
+    <scroll-view class="picker-list" scroll-y bindscrolltolower="loadMore" enhanced show-scrollbar="{{false}}">
+      <view wx:if="{{error}}" class="picker-error">{{error}}</view>
+      <block wx:for="{{items}}" wx:key="id">
+        <view
+          wx:if="{{item.id !== exclude}}"
+          class="picker-row"
+          data-id="{{item.id}}"
+          bindtap="onSelect"
+          hover-class="picker-row-hover"
+        >
+          <image class="avatar picker-avatar {{item.is_living === false ? 'avatar-deceased' : ''}}" src="{{item.avatar_url}}" mode="aspectFill" />
+          <view class="picker-main">
+            <view class="picker-name">
+              {{item.name}}
+              <text wx:if="{{item.is_living === false}}" class="picker-deceased">故</text>
+            </view>
+            <view class="picker-sub">
+              <text wx:if="{{item.hint}}">{{item.hint}}</text>
+              <text wx:if="{{item.hint && item.years_text}}"> · </text>
+              <text wx:if="{{item.years_text}}">{{item.years_text}}</text>
+              <text wx:if="{{!item.hint && !item.years_text && item.gen_text}}">{{item.gen_text}}</text>
+            </view>
+          </view>
+        </view>
+      </block>
+      <view wx:if="{{loading}}" class="picker-tip">载入中…</view>
+      <view wx:elif="{{!items.length && !error}}" class="picker-tip">没有找到人物</view>
+      <view wx:elif="{{done}}" class="picker-tip">— 已到最末 —</view>
+    </scroll-view>
+  </view>
+</view>

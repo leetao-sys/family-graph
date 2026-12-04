@@ -1,0 +1,116 @@
+<view class="tree-page">
+  <view class="tree-top">
+    <view class="tree-center">
+      <view class="seal tree-seal">谱</view>
+      <view class="tree-center-main" bindtap="openPicker" hover-class="tree-center-hover">
+        <view class="tree-root-name">{{rootName || '选择谱心'}}</view>
+        <view class="tree-root-sub">谱心 · 点击切换</view>
+      </view>
+      <view class="tree-actions">
+        <view wx:if="{{meId}}" class="top-btn" bindtap="useMe">我</view>
+        <view class="top-btn" bindtap="openKinship">称呼</view>
+        <view class="top-btn" bindtap="openMap">地图</view>
+        <view class="top-btn" bindtap="fitAll">全览</view>
+      </view>
+    </view>
+
+    <scroll-view class="chips" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="chips-inner">
+        <view class="chip {{mode === 'hourglass' ? 'chip-on' : ''}}" data-mode="hourglass" bindtap="setMode">沙漏</view>
+        <view class="chip {{mode === 'blood' ? 'chip-on' : ''}}" data-mode="blood" bindtap="setMode">血亲旁系</view>
+        <view class="chip {{mode === 'ancestors' ? 'chip-on' : ''}}" data-mode="ancestors" bindtap="setMode">祖先</view>
+        <view class="chip {{mode === 'descendants' ? 'chip-on' : ''}}" data-mode="descendants" bindtap="setMode">后代</view>
+        <picker mode="selector" range="{{genLabels}}" value="{{genIndex}}" bindchange="onGenChange">
+          <view class="chip chip-gen">{{genLabels[genIndex]}} ▾</view>
+        </picker>
+      </view>
+    </scroll-view>
+
+    <view class="legend">
+      <view class="legend-item"><view class="legend-line legend-child"></view><text>亲子</text></view>
+      <view class="legend-item"><view class="legend-line legend-marriage"></view><text>婚姻</text></view>
+      <view class="legend-item"><view class="legend-line legend-adoptive"></view><text>收养</text></view>
+      <view class="legend-item"><text class="legend-gu">故</text><text>已故</text></view>
+      <view class="spacer"></view>
+      <view class="legend-count">{{cards.length}} 人</view>
+    </view>
+  </view>
+
+  <view class="tree-body">
+    <scroll-view
+      class="tree-scroll"
+      scroll-x
+      scroll-y
+      enhanced
+      show-scrollbar="{{false}}"
+      scroll-left="{{scrollLeft}}"
+      scroll-top="{{scrollTop}}"
+      bindscroll="onScroll"
+    >
+      <view class="tree-stage" style="width:{{stageW}}px;height:{{stageH}}px;">
+        <view class="tree-world" style="width:{{worldW}}px;height:{{worldH}}px;transform:scale({{scale}});">
+          <view
+            wx:for="{{segments}}"
+            wx:key="key"
+            class="seg seg-{{item.kind}}"
+            style="left:{{item.left}}px;top:{{item.top}}px;width:{{item.w}}px;height:{{item.h}}px;"
+          ></view>
+
+          <view
+            wx:for="{{cards}}"
+            wx:key="key"
+            class="tcard tcard-{{item.genderClass}} {{item.deceased ? 'tcard-deceased' : ''}} {{item.isRoot ? 'tcard-root' : ''}}"
+            style="left:{{item.left}}px;top:{{item.top}}px;width:{{cardW}}px;height:{{cardH}}px;"
+            data-pid="{{item.pid}}"
+            bindtap="onCardTap"
+            bindlongpress="onCardLong"
+          >
+            <view class="tcard-bar"></view>
+            <image class="tcard-avatar" src="{{item.avatar}}" mode="aspectFill" />
+            <view class="tcard-main">
+              <view class="tcard-name">{{item.name}}<text wx:if="{{item.deceased}}" class="tcard-gu">故</text></view>
+              <view class="tcard-meta">{{item.years || item.genName}}</view>
+            </view>
+            <view
+              wx:if="{{item.plus}}"
+              class="tcard-plus {{item.collapsed ? '' : 'tcard-plus-open'}}"
+              catchtap="onToggle"
+              data-pid="{{item.pid}}"
+            >{{item.collapsed ? '+' : '−'}}</view>
+          </view>
+        </view>
+      </view>
+    </scroll-view>
+
+    <view class="tree-zoom">
+      <view class="zoom-btn" bindtap="zoomIn">＋</view>
+      <view class="zoom-btn" bindtap="zoomOut">－</view>
+    </view>
+
+    <view class="tree-tip">点人物看资料 · 长按设为谱心 · ＋ 展开分支</view>
+
+    <view wx:if="{{loading}}" class="tree-state">
+      <text class="state-text">展 卷 中 …</text>
+    </view>
+    <view wx:elif="{{error}}" class="tree-state">
+      <view class="state-card card">
+        <view class="state-title">族谱没能展开</view>
+        <view class="state-msg">{{error}}</view>
+        <view class="btn btn-sm" bindtap="retry">重新载入</view>
+      </view>
+    </view>
+    <view wx:elif="{{!cards.length}}" class="tree-state">
+      <view class="state-card card">
+        <view class="state-title">谱中暂无人物</view>
+        <view class="state-msg">请先在网页端录入人物与亲属关系</view>
+      </view>
+    </view>
+  </view>
+
+  <person-picker
+    visible="{{pickerVisible}}"
+    title="选择谱心"
+    bind:select="onPickRoot"
+    bind:close="closePicker"
+  />
+</view>

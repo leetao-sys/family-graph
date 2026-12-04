@@ -1,15 +1,23 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { get, onUnauthorized, post } from "./api";
-import type { RelationType, User } from "./types";
+import type { PublicSettings, RelationType, User } from "./types";
+
+const DEFAULT_SETTINGS: PublicSettings = {
+  site_name: "家族关系图谱",
+  icp_number: "",
+  icp_url: "https://beian.miit.gov.cn/",
+};
 
 interface AuthState {
   user: User | null;
   loading: boolean;
   siteName: string;
+  settings: PublicSettings;
   types: RelationType[];
   setUser: (u: User | null) => void;
   refresh: () => Promise<void>;
   reloadTypes: () => Promise<void>;
+  reloadSettings: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -19,7 +27,7 @@ export const useAuth = () => useContext(Ctx);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [siteName, setSiteName] = useState("家族关系图谱");
+  const [settings, setSettings] = useState<PublicSettings>(DEFAULT_SETTINGS);
   const [types, setTypes] = useState<RelationType[]>([]);
 
   const refresh = useCallback(async () => {
@@ -36,21 +44,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false);
   }, []);
 
+  const reloadSettings = useCallback(async () => {
+    try {
+      const s = await get<PublicSettings>("/api/public/settings");
+      setSettings({ ...DEFAULT_SETTINGS, ...s });
+    } catch {
+      /* 服务暂不可用时保留默认值 */
+    }
+  }, []);
+
   const reloadTypes = useCallback(async () => {
     setTypes(await get<RelationType[]>("/api/relation-types"));
   }, []);
 
   useEffect(() => {
     refresh();
-    get<{ site_name: string }>("/api/public/settings")
-      .then((s) => setSiteName(s.site_name))
-      .catch(() => {});
+    reloadSettings();
     return onUnauthorized(() => setUser(null));
-  }, [refresh]);
+  }, [refresh, reloadSettings]);
 
   useEffect(() => {
-    document.title = siteName;
-  }, [siteName]);
+    document.title = settings.site_name || "家族关系图谱";
+  }, [settings.site_name]);
 
   useEffect(() => {
     if (user && !user.must_change_password) reloadTypes().catch(() => {});
@@ -62,7 +77,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <Ctx.Provider value={{ user, loading, siteName, types, setUser, refresh, reloadTypes, logout }}>
+    <Ctx.Provider
+      value={{
+        user,
+        loading,
+        siteName: settings.site_name,
+        settings,
+        types,
+        setUser,
+        refresh,
+        reloadTypes,
+        reloadSettings,
+        logout,
+      }}
+    >
       {children}
     </Ctx.Provider>
   );

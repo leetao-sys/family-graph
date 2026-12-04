@@ -1,0 +1,74 @@
+.article-page {
+  padding-top: 40rpx;
+}
+
+.article-title {
+  margin-top: 22rpx;
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 48rpx;
+  line-height: 1.42;
+  letter-spacing: 0.04em;
+  color: #1d1812;
+}
+
+.article-meta {
+  display: flex;
+  align-items: center;
+  margin-top: 18rpx;
+  font-size: 23rpx;
+  letter-spacing: 0.06em;
+  color: #a1937c;
+}
+
+.meta-dot {
+  margin: 0 10rpx;
+}
+
+.article-rule {
+  height: 1rpx;
+  margin: 26rpx 0 4rpx;
+  background: linear-gradient(90deg, #bdae94, rgba(189, 174, 148, 0.15));
+}
+
+.article-summary {
+  margin-top: 24rpx;
+  padding: 20rpx 24rpx;
+  font-size: 26rpx;
+  line-height: 1.8;
+  color: #645a4a;
+  background: rgba(236, 227, 210, 0.55);
+  border-left: 2rpx solid #bdae94;
+}
+
+.article-body {
+  margin-top: 28rpx;
+  font-size: 30rpx;
+  line-height: 1.9;
+  color: #2f2820;
+  letter-spacing: 0.01em;
+}
+
+.article-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 60rpx 0 20rpx;
+}
+
+.article-seal {
+  width: 52rpx;
+  height: 52rpx;
+  font-size: 26rpx;
+  opacity: 0.85;
+}
+
+.article-foot-text {
+  margin-top: 16rpx;
+  font-size: 20rpx;
+  letter-spacing: 0.2em;
+  color: #b3a690;
+}
+
+.article-retry {
+  margin-top: 26rpx;
+}

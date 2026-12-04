@@ -84,6 +84,21 @@ def test_must_change_password(admin):
     assert c.get("/api/auth/me").status_code == 200
 
 
+def test_lockout_message_hides_remaining_time(admin):
+    r = admin.post("/api/admin/users", json={"username": "locktest"})
+    assert r.status_code == 201, r.text
+    password = r.json()["initial_password"]
+    c = make_client()
+    for _ in range(5):
+        assert c.post("/api/auth/login", json={"username": "locktest", "password": "wrong"}).status_code == 401
+    # 第 6 次即使密码正确也应被锁定；文案不能暴露剩余分钟数
+    r = c.post("/api/auth/login", json={"username": "locktest", "password": password})
+    assert r.status_code == 429
+    detail = r.json()["detail"]
+    assert detail == "登录失败次数过多，请稍后再试"
+    assert "分钟" not in detail
+
+
 def test_network_multi_relationship(family):
     p, member = family["p"], family["member"]
     r = member.get(f"/api/graph/network?center={p['me']}&depth=1")
@@ -262,3 +277,118 @@ def test_timeline(admin, family):
     assert [e["date"] for e in events] == sorted(e["date"] for e in events)
     only = member.get(f"/api/timeline?types=marriage&person_id={p['me']}").json()["events"]
     assert only and all(e["type"] == "marriage" for e in only)
+
+
+# —— 小程序：Bearer Token 鉴权（无 Cookie 客户端） ——
+def test_token_auth_without_cookie(admin):
+    fresh = make_client()
+    fresh.cookies.clear()
+    token = login(fresh, "admin", "Admin12345")["token"]
+    assert token
+    fresh.cookies.clear()
+    r = fresh.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == 200 and r.json()["username"] == "admin"
+    # 写操作仍要求 X-Requested-With（客户端已默认带上）
+    assert fresh.get("/api/persons", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+    # 没有 token 仍然拦截
+    assert fresh.get("/api/persons").status_code == 401
+    # 伪造 token 同样拦截
+    assert fresh.get("/api/persons", headers={"Authorization": "Bearer not-a-token"}).status_code == 401
+
+
+def test_avatar_accepts_token_query(admin):
+    pid = _person(admin, "头", "像", "male")
+    buf = io.BytesIO()
+    Image.new("RGB", (32, 32), (200, 180, 140)).save(buf, format="PNG")
+    r = admin.post(f"/api/persons/{pid}/avatar", files={"file": ("a.png", buf.getvalue(), "image/png")})
+    assert r.status_code == 200, r.text
+    url = r.json()["avatar"]
+    assert url.startswith("/api/media/avatars/")
+
+    fresh = make_client()
+    fresh.cookies.clear()
+    token = login(fresh, "admin", "Admin12345")["token"]
+    fresh.cookies.clear()
+    assert fresh.get(url).status_code == 401  # 无 Cookie、无 token
+    assert fresh.get(f"{url}?token={token}").status_code == 200
+    assert fresh.get(f"{url}?token=bad").status_code == 401
+
+
+# —— 备案信息与登录页测试账号（小程序 / 网页共用） ——
+def test_settings_icp_and_test_account(admin):
+    public = make_client().get("/api/public/settings").json()
+    assert "test_account" not in public
+    assert "amap_web_key" not in public
+    # 没填 Web 服务 Key 时不能补全坐标
+    assert admin.post("/api/admin/geocode-missing").status_code == 400
+
+    r = admin.put("/api/settings", json={
+        "icp_number": "粤ICP备2026000000号-1",
+        "icp_url": "https://beian.miit.gov.cn/",
+        "test_account_username": "demo",
+        "test_account_password": "Demo12345",
+        "test_account_note": "演示账号",
+        "show_test_account": False,
+    })
+    assert r.status_code == 200, r.text
+    public = make_client().get("/api/public/settings").json()
+    assert public["icp_number"] == "粤ICP备2026000000号-1"
+    assert "test_account" not in public
+
+    assert admin.put("/api/settings", json={"show_test_account": True}).status_code == 200
+    public = make_client().get("/api/public/settings").json()
+    assert public["test_account"]["username"] == "demo"
+    assert public["test_account"]["password"] == "Demo12345"
+    assert public["test_account"]["note"] == "演示账号"
+
+    # 备案链接必须是 http(s)
+    assert admin.put("/api/settings", json={"icp_url": "beian.miit.gov.cn"}).status_code == 422
+
+    admin.put("/api/settings", json={"show_test_account": False, "icp_number": "", "icp_url": ""})
+    assert "test_account" not in make_client().get("/api/public/settings").json()
+
+
+def test_amap_web_key_admin_only(admin):
+    r = admin.put("/api/settings", json={"amap_web_key": "testamapwebkey"})
+    assert r.status_code == 200, r.text
+    settings = admin.get("/api/settings").json()
+    assert settings["amap_web_key"] == "testamapwebkey"
+    # Web 服务 Key 不应出现在公开配置里
+    assert "amap_web_key" not in make_client().get("/api/public/settings").json()
+    admin.put("/api/settings", json={"amap_web_key": ""})
+
+
+def test_wechat_login_bind_and_reuse(admin, monkeypatch):
+    from app.routers import auth
+
+    username = "wxbinduser"
+    password = "Wechat12345"
+    created = admin.post("/api/admin/users", json={"username": username, "password": password, "role": "member"})
+    assert created.status_code == 201, created.text
+
+    openid = "openid-test-001"
+    monkeypatch.setattr(
+        auth,
+        "exchange_code",
+        lambda code, appid, secret: ({"openid": openid, "unionid": "unionid-test-001"}, ""),
+    )
+    client = make_client()
+    first = client.post("/api/auth/wechat/login", json={"code": "first-code"})
+    assert first.status_code == 200, first.text
+    assert first.json()["bound"] is False
+    bind_token = first.json()["bind_token"]
+
+    bound = client.post(
+        "/api/auth/wechat/bind",
+        json={"bind_token": bind_token, "username": username, "password": password},
+    )
+    assert bound.status_code == 200, bound.text
+    assert bound.json()["wechat_bound"] is True
+    assert bound.json()["token"]
+
+    again = client.post("/api/auth/wechat/login", json={"code": "second-code"})
+    assert again.status_code == 200, again.text
+    assert again.json()["bound"] is True
+    assert again.json()["username"] == username
+    assert again.json()["token"]
+

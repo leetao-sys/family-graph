@@ -1,0 +1,80 @@
+<view class="page kin-page">
+  <view class="kicker">称 谓</view>
+  <view class="title kin-title">称呼计算</view>
+  <view class="muted small kin-desc">选定两个人，算出「A 该叫 B 什么」，并给出推导路径。</view>
+
+  <view class="pair">
+    <view class="pair-side {{a ? '' : 'pair-empty'}}" bindtap="pickA" hover-class="pair-hover">
+      <image wx:if="{{a}}" class="pair-avatar {{a.deceased ? 'avatar-deceased' : ''}}" src="{{a.avatarUrl}}" mode="aspectFill" />
+      <view wx:else class="pair-placeholder">＋</view>
+      <view class="pair-name">{{a ? a.name : '选择人物'}}</view>
+      <view class="pair-sub">{{a ? (a.years || '谱中人物') : '点此选择'}}</view>
+    </view>
+
+    <view class="pair-swap" bindtap="swap">⇄</view>
+
+    <view class="pair-side {{b ? '' : 'pair-empty'}}" bindtap="pickB" hover-class="pair-hover">
+      <image wx:if="{{b}}" class="pair-avatar {{b.deceased ? 'avatar-deceased' : ''}}" src="{{b.avatarUrl}}" mode="aspectFill" />
+      <view wx:else class="pair-placeholder">＋</view>
+      <view class="pair-name">{{b ? b.name : '选择人物'}}</view>
+      <view class="pair-sub">{{b ? (b.years || '谱中人物') : '点此选择'}}</view>
+    </view>
+  </view>
+
+  <view wx:if="{{error}}" class="kin-error">{{error}}</view>
+  <view wx:if="{{loading}}" class="loading">推 演 中 …</view>
+
+  <block wx:if="{{result && !loading}}">
+    <view class="result card">
+      <view class="result-line">
+        <text class="result-who">{{a.name}} 称呼 {{b.name}}</text>
+        <view class="result-term">{{result.a_to_b.term || '—'}}</view>
+        <view wx:if="{{result.a_to_b.term}}" class="result-suffix">为</view>
+      </view>
+      <view class="result-hair"></view>
+      <view class="result-line result-reverse">
+        <text class="result-who">{{b.name}} 称呼 {{a.name}}</text>
+        <view class="result-term result-term-sm">{{result.b_to_a.term || '—'}}</view>
+      </view>
+    </view>
+
+    <view wx:if="{{!result.a_to_b.found}}" class="kin-miss">
+      {{result.a_to_b.reason || '两人之间没有找到亲属关系'}}
+    </view>
+
+    <block wx:if="{{result.a_to_b.paths.length}}">
+      <view class="section-title"><text class="text">推导路径</text><view class="line"></view></view>
+      <view wx:for="{{result.a_to_b.paths}}" wx:for-item="path" wx:key="term" class="path card">
+        <view class="path-head">
+          <text class="path-term">{{path.term}}</text>
+          <text class="path-desc">{{path.description}}</text>
+        </view>
+        <view class="path-steps">
+          <block wx:for="{{path.steps}}" wx:for-item="step" wx:key="id">
+            <view class="step">
+              <text class="step-label">{{step.label}}</text>
+              <text class="step-name">{{step.name}}</text>
+            </view>
+            <text wx:if="{{index < path.steps.length - 1}}" class="step-arrow">→</text>
+          </block>
+        </view>
+      </view>
+    </block>
+
+    <view class="kin-copy">
+      <view class="btn btn-sm" bindtap="copyResult">复制结果</view>
+    </view>
+  </block>
+
+  <view class="kin-note">
+    称谓规则由管理员在网页端后台维护；长幼按出生日期或排行判断，无法判断时会给出两种称呼。
+  </view>
+
+  <person-picker
+    visible="{{pickerVisible}}"
+    title="{{pickerTitle}}"
+    exclude="{{pickerExclude}}"
+    bind:select="onPick"
+    bind:close="closePicker"
+  />
+</view>

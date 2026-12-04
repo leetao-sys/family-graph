@@ -25,6 +25,13 @@ release/
 **/__pycache__/
 .pytest_cache/
 
+# 本地临时目录 / pytest 缓存残留
+.tmp/
+pytest-cache-files-*/
+
+# 微信开发者工具的个人配置（含本地 appid / 编译设置）
+miniprogram/project.private.config.json
+
 # 原始人物照片、文档截图、旧前端备份、本地编辑器配置
 人物截图/
 docs/screenshots/

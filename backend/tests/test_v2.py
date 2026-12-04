@@ -201,7 +201,8 @@ def test_kin_relationships_always_visible(admin, vis):
 # —— 生日提醒 ——
 def test_birthday_reminders(admin):
     solar = _person(admin, surname="生", given_name="公历", birth_date="1990-11-20")
-    lunar = _person(admin, surname="生", given_name="农历", birth_date="1960-10-01", birth_lunar=True, birth_hour="子")
+    lunar = _person(admin, surname="生", given_name="农历", gender="female",
+                    birth_date="1960-10-01", birth_lunar=True, birth_hour="子")
     far = _person(admin, surname="生", given_name="很远", birth_date="1990-06-01")
     yearonly = _person(admin, surname="生", given_name="只有年", birth_date="1990")
     dead = _person(admin, surname="生", given_name="已故", birth_date="1930-11-10", is_living=False, death_date="2000")
@@ -214,6 +215,12 @@ def test_birthday_reminders(admin):
                      privacy={"birth_date": "self"})
     viewer_p = _person(admin, surname="生", given_name="观察者")
     viewer = _member(admin, "bday_viewer", viewer_p["id"])
+    # 生日提醒只推送血亲：把观察者挂到 solar / lunar 名下，二人才会出现在提醒里
+    types = _types(admin)
+    for parent in (solar, lunar):
+        r = admin.post("/api/relationships", json={
+            "person_a_id": parent["id"], "person_b_id": viewer_p["id"], "type_id": types["parent"]})
+        assert r.status_code == 201, r.text
 
     # 农历 2026 年十月初一 = 公历 2026-11-09
     assert lunar_to_solar(2026, 10, 1) == date(2026, 11, 9)

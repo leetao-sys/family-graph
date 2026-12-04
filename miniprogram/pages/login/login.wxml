@@ -1,0 +1,114 @@
+<view class="login">
+  <view class="login-glow"></view>
+
+  <view class="login-head">
+    <image class="login-logo" src="/images/logo.png" mode="aspectFit" />
+    <view class="login-title serif">{{siteName}}</view>
+    <view class="login-sub">纸 谱 · 墨 线 · 一 脉 相 承</view>
+  </view>
+
+  <view class="login-panel">
+    <button
+      class="wechat-btn"
+      loading="{{wechatLoading}}"
+      disabled="{{wechatLoading}}"
+      bindtap="wechatLogin"
+    >
+      <text class="wechat-mark">微</text>
+      <text>{{wechatLoading ? '正在唤起微信…' : '微信一键登录'}}</text>
+    </button>
+    <view class="wechat-note">仅用于账号绑定，不获取微信头像和昵称</view>
+    <view class="login-divider"><text>或使用家族账号</text></view>
+
+    <view class="field">
+      <text class="field-label">账号</text>
+      <input
+        class="field-input"
+        value="{{username}}"
+        placeholder="家族账号"
+        placeholder-class="field-placeholder"
+        maxlength="64"
+        bindinput="onUsername"
+        confirm-type="next"
+      />
+    </view>
+    <view class="field">
+      <text class="field-label">密码</text>
+      <input
+        class="field-input"
+        password
+        value="{{password}}"
+        placeholder="登录密码"
+        placeholder-class="field-placeholder"
+        maxlength="128"
+        confirm-type="done"
+        bindinput="onPassword"
+        bindconfirm="submit"
+      />
+    </view>
+
+    <button class="btn btn-primary btn-block login-btn" loading="{{loading}}" disabled="{{loading}}" bindtap="submit">
+      {{loading ? '登 录 中' : '登 录'}}
+    </button>
+
+    <view wx:if="{{testAccount}}" class="login-test">
+      <view class="login-test-head">
+        <text class="login-test-title">测试账号</text>
+        <text class="login-test-fill" bindtap="fillTestAccount">填入</text>
+      </view>
+      <view class="login-test-rows">
+        <view><text>账号</text><text class="login-test-code">{{testAccount.username}}</text></view>
+        <view><text>密码</text><text class="login-test-code">{{testAccount.password || '（未设置）'}}</text></view>
+      </view>
+      <view wx:if="{{testAccount.note}}" class="login-test-note">{{testAccount.note}}</view>
+    </view>
+
+    <view class="login-hint">账号由家族管理员分配，忘记密码请联系管理员重置</view>
+  </view>
+
+  <view wx:if="{{bindVisible}}" class="bind-mask">
+    <view class="bind-card">
+      <view class="bind-title">首次微信登录</view>
+      <view class="bind-desc">请用已有的家族账号绑定一次，之后就可以直接微信一键登录。</view>
+      <view class="field">
+        <text class="field-label">家族账号</text>
+        <input
+          class="field-input"
+          value="{{bindUsername}}"
+          placeholder="输入账号"
+          placeholder-class="field-placeholder"
+          maxlength="64"
+          bindinput="onBindUsername"
+        />
+      </view>
+      <view class="field">
+        <text class="field-label">密码</text>
+        <input
+          class="field-input"
+          password
+          value="{{bindPassword}}"
+          placeholder="输入密码"
+          placeholder-class="field-placeholder"
+          maxlength="128"
+          confirm-type="done"
+          bindinput="onBindPassword"
+          bindconfirm="submitBind"
+        />
+      </view>
+      <button
+        class="btn btn-primary btn-block bind-submit"
+        loading="{{bindLoading}}"
+        disabled="{{bindLoading}}"
+        bindtap="submitBind"
+      >
+        {{bindLoading ? '绑定中…' : '绑定并登录'}}
+      </button>
+      <view class="bind-cancel" bindtap="cancelBind">取消</view>
+    </view>
+  </view>
+
+  <view class="login-foot">
+    <text class="login-foot-line"></text>
+    <text class="login-foot-text">{{version}} · 家族关系图谱</text>
+  </view>
+</view>

@@ -1,0 +1,132 @@
+<view class="net-page">
+  <view class="net-top">
+    <view class="net-head">
+      <view wx:if="{{canBack}}" class="net-back" bindtap="goBack">‹</view>
+      <view class="seal net-seal">谱</view>
+      <view class="net-center-main" bindtap="openPicker" hover-class="net-center-hover">
+        <view class="net-center-name">{{centerName || '选择谱心'}}</view>
+        <view wx:if="{{loadingName}}" class="net-center-sub">正在展开 {{loadingName}} 的亲缘…</view>
+        <view wx:else class="net-center-sub">{{count}} 人 · 点人物展开一跳亲缘</view>
+      </view>
+      <view class="net-actions">
+        <view wx:if="{{meId}}" class="top-btn" bindtap="useMe">我</view>
+        <view class="top-btn" bindtap="collapseAll">收拢</view>
+        <view class="top-btn" bindtap="fitAll">全览</view>
+      </view>
+    </view>
+
+    <view class="net-legend">
+      <view class="legend"><view class="legend-line legend-kin"></view><text>亲子</text></view>
+      <view class="legend"><view class="legend-line legend-spouse"></view><text>婚姻</text></view>
+      <view class="legend"><view class="legend-line legend-sibling"></view><text>兄弟</text></view>
+      <view class="legend"><view class="legend-line legend-social"></view><text>社会</text></view>
+      <view class="spacer"></view>
+      <text class="legend-hint">长按人物可换谱心</text>
+    </view>
+  </view>
+
+  <view class="net-body">
+    <canvas
+      type="2d"
+      id="edgeCanvas"
+      class="edge-canvas"
+      style="width:{{worldW}}px;height:{{worldH}}px;"
+    ></canvas>
+
+    <scroll-view
+      class="net-scroll"
+      scroll-x
+      scroll-y
+      enhanced
+      show-scrollbar="{{false}}"
+      scroll-left="{{scrollLeft}}"
+      scroll-top="{{scrollTop}}"
+      bindscroll="onScroll"
+    >
+      <view class="net-stage" style="width:{{stageW}}px;height:{{stageH}}px;">
+        <view
+          class="net-world"
+          style="left:{{innerLeft}}px;top:{{innerTop}}px;width:{{worldW}}px;height:{{worldH}}px;transform:scale({{scale}});"
+        >
+          <image
+            wx:if="{{edgeImage}}"
+            class="net-edges"
+            src="{{edgeImage}}"
+            mode="scaleToFill"
+            style="width:{{worldW}}px;height:{{worldH}}px;opacity:{{edgeOpacity}};"
+            bindload="onEdgesLoaded"
+            binderror="onEdgesError"
+          />
+
+          <view
+            wx:for="{{nodes}}"
+            wx:key="id"
+            class="anode {{item.isCenter ? 'is-center' : ''}} {{item.deceased ? 'is-deceased' : ''}} {{selected === item.id ? 'is-selected' : ''}} {{item.loading ? 'is-loading' : ''}}"
+            style="left:{{item.left}}px;top:{{item.top}}px;width:{{nodeW}}px;height:{{nodeH}}px;animation-delay:{{item.delay}}ms;z-index:{{selected === item.id ? 8 : item.z}};"
+            data-id="{{item.id}}"
+            bindtap="onNodeTap"
+            bindlongpress="onNodeLong"
+          >
+            <text wx:if="{{item.kin}}" class="anode-kin">{{item.kin}}</text>
+            <view class="anode-portrait">
+              <image class="anode-img" src="{{item.avatar}}" mode="aspectFill" />
+              <text wx:if="{{item.deceased}}" class="anode-seal">故</text>
+              <text wx:if="{{!item.expanded && !item.isCenter}}" class="anode-plus">＋</text>
+              <view wx:if="{{item.loading}}" class="anode-loading"></view>
+            </view>
+            <view class="anode-name">{{item.name}}</view>
+            <view class="anode-meta">{{item.meta}}</view>
+            <view wx:if="{{item.isCenter}}" class="anode-center">谱 心</view>
+          </view>
+        </view>
+      </view>
+    </scroll-view>
+
+    <view class="net-zoom">
+      <view class="zoom-btn" bindtap="zoomIn">＋</view>
+      <view class="zoom-btn" bindtap="zoomOut">－</view>
+    </view>
+
+    <view wx:if="{{notice}}" class="net-notice">{{notice}}</view>
+
+    <view wx:if="{{loading}}" class="net-state">
+      <text class="state-text">展 卷 中 …</text>
+    </view>
+    <view wx:elif="{{error}}" class="net-state">
+      <view class="state-card card">
+        <view class="state-title">关系没能展开</view>
+        <view class="state-msg">{{error}}</view>
+        <view class="btn btn-sm" bindtap="retry">重新载入</view>
+      </view>
+    </view>
+    <view wx:elif="{{!nodes.length}}" class="net-state">
+      <view class="state-card card">
+        <view class="state-title">尚无亲属关系</view>
+        <view class="state-msg">该人物还没有登记父母、配偶、子女或兄弟姐妹</view>
+      </view>
+    </view>
+
+    <view wx:if="{{selectedNode}}" class="nsheet">
+      <view class="nsheet-head">
+        <image class="nsheet-avatar {{selectedNode.deceased ? 'is-deceased' : ''}}" src="{{selectedNode.avatar}}" mode="aspectFill" />
+        <view class="nsheet-main">
+          <view class="nsheet-name">{{selectedNode.name}}</view>
+          <view class="nsheet-sub">{{selectedNode.kin || '谱中人物'}} · {{selectedNode.meta}}</view>
+        </view>
+        <view class="nsheet-close" bindtap="closeSheet">×</view>
+      </view>
+      <view class="nsheet-actions">
+        <view class="btn btn-sm" bindtap="openPerson">查看资料</view>
+        <view wx:if="{{!selectedNode.isCenter}}" class="btn btn-sm btn-primary" bindtap="setCenter">设为谱心</view>
+        <view class="btn btn-sm" bindtap="openKinship">称呼</view>
+      </view>
+    </view>
+  </view>
+
+  <person-picker
+    visible="{{pickerVisible}}"
+    title="选择谱心"
+    bind:select="onPick"
+    bind:close="closePicker"
+  />
+</view>

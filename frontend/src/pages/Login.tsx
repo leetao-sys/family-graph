@@ -7,13 +7,20 @@ import type { User } from "../types";
 import Logo from "../components/Logo";
 
 export default function Login() {
-  const { setUser, siteName } = useAuth();
+  const { setUser, siteName, settings } = useAuth();
   const nav = useNavigate();
   const loc = useLocation();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const fillTestAccount = () => {
+    if (!settings.test_account) return;
+    setUsername(settings.test_account.username);
+    setPassword(settings.test_account.password);
+    setError("");
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -129,10 +136,40 @@ export default function Login() {
               {busy ? "正在核验…" : "登 录"}
             </button>
           </form>
+
+          {settings.test_account && (
+            <div className="login-test">
+              <div className="login-test-head">
+                <span className="kicker">测试账号</span>
+                <button type="button" className="btn btn-sm" onClick={fillTestAccount}>
+                  填入
+                </button>
+              </div>
+              <div className="login-test-rows">
+                <div>
+                  <span>账号</span>
+                  <code>{settings.test_account.username}</code>
+                </div>
+                <div>
+                  <span>密码</span>
+                  <code>{settings.test_account.password || "（未设置）"}</code>
+                </div>
+              </div>
+              {settings.test_account.note && <div className="login-test-note">{settings.test_account.note}</div>}
+            </div>
+          )}
+
           <div className="login-meta">
             <span>家族内部系统</span>
             <span>v1.0 · 纸谱</span>
           </div>
+          {settings.icp_number && (
+            <div className="login-icp">
+              <a href={settings.icp_url || "https://beian.miit.gov.cn/"} target="_blank" rel="noopener noreferrer">
+                {settings.icp_number}
+              </a>
+            </div>
+          )}
         </div>
       </section>
     </div>

@@ -1,7 +1,11 @@
 FROM node:24-alpine AS build
+
+# 国内服务器可传 --build-arg NPM_REGISTRY=https://registry.npmmirror.com
+ARG NPM_REGISTRY=https://registry.npmjs.org
+
 WORKDIR /src
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm config set registry ${NPM_REGISTRY} && npm ci
 COPY . .
 RUN npm run build
 

@@ -120,7 +120,7 @@ export default function MapView({
     const counts = new Map<string, number>();
     for (const it of data.items) counts.set(it.address, (counts.get(it.address) ?? 0) + 1);
     const todo = [...new Set(data.items.map((i) => i.address))]
-      .filter((a) => data.places[a] === undefined)
+      .filter((a) => !data.places[a] || data.places[a].lat === null || data.places[a].lng === null)
       // 先解析人多的地点，这样地图能尽快出现主要内容，而不是被一个生僻古地名卡住
       .sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0) || a.localeCompare(b, "zh-CN"));
     if (!todo.length) return;

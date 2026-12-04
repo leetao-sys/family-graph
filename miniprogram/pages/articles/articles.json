@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "文章",
+  "navigationBarBackgroundColor": "#f2ebdc",
+  "navigationBarTextStyle": "black",
+  "onReachBottomDistance": 120,
+  "enablePullDownRefresh": true
+}

@@ -9,12 +9,16 @@
 
 ## 部署
 
-项目有两种 Docker 部署方式，镜像都是同一仓库下的 3 个自建镜像（标签 `backend-<版本>`、`web-<版本>`、`backup-<版本>`）加官方 `postgres:17-alpine`。已发布的镜像仓库：[leetaooooo/family-graph](https://hub.docker.com/r/leetaooooo/family-graph)。
+项目有三种 Docker 部署方式，镜像都是同一仓库下的 3 个自建镜像（标签 `backend-<版本>`、`web-<版本>`、`backup-<版本>`）加官方 `postgres:17-alpine`。已发布的镜像仓库：[leetaooooo/family-graph](https://hub.docker.com/r/leetaooooo/family-graph)。
 
 | 方式 | 适合 | 用到的文件 |
 |---|---|---|
 | A. 从源代码构建 | 有源代码的开发机 / 服务器 | 根目录 `docker-compose.yml` |
 | B. 只拉取镜像（推荐用于 NAS） | NAS、不想放源代码的服务器 | `deploy/docker-compose.yml` + `deploy/.env` |
+| C. 部署到自己的云服务器 | 腾讯云轻量 / CVM、需要小程序 HTTPS 域名 | 见 [deploy/server/README.md](deploy/server/README.md) |
+
+> 方式 C 的完整步骤（Docker 镜像加速、`.env` 生成、构建、演示数据、切换真实数据、接域名）见
+> [deploy/server/README.md](deploy/server/README.md)。
 
 ### A. 从源代码构建运行
 
@@ -63,7 +67,6 @@ docker compose ps          # 等 db / backend / web 都变成 healthy
   把 tar 拷到 NAS，执行 `docker load -i family-graph-images.tar`，并把 `.env` 中的 `IMAGE_REPO` 改为 `family-graph`。
 
 ### 部署注意事项
-
 - 数据库与头像存放在 Docker 卷 `db-data`、`media` 中；`docker compose down` 不会删除数据，`down -v` 会。升级时不要执行 `down -v`。
 - 首次启动后不要再改 `.env` 里的 `DB_PASSWORD`：Postgres 数据卷里的密码不会跟着变，后端会连不上。确需修改要先进数据库执行 `ALTER USER`，或删卷重来（会丢数据）。改 `SECRET_KEY` 会让所有登录会话失效。
 - `ADMIN_PASSWORD` 只在首次初始化时使用；登录后改的密码保存在数据库里，不会回写 `.env`。
@@ -93,6 +96,24 @@ docker compose ps          # 等 db / backend / web 都变成 healthy
 
 
 
+
+## 微信小程序（2026-11）
+
+仓库新增原生小程序端 `miniprogram/`，与网页端共用同一套后端接口。首页是**关系视图**：谱心居中、按世代分行，点人物展开 TA 的一跳亲缘（带墨迹生长动画），长按可换谱心；另有族谱长卷（谱心 / 沙漏 / 血亲旁系 / 祖先 / 后代、折叠展开、缩放全览）、人物名录与详情、称呼计算、文章阅读、我的（近亲生日提醒、隐私说明、改密）。
+
+- **准备清单**（AppID、小程序备案、HTTPS 域名、服务器域名白名单、类目、隐私指引、时间线）：[docs/miniprogram/01-准备清单.md](docs/miniprogram/01-准备清单.md)
+- **技术方案与开发说明**（页面结构、接口对应、族谱布局移植、鉴权、一期未做项、常见问题）：[docs/miniprogram/02-技术方案.md](docs/miniprogram/02-技术方案.md)
+- **备案信息与测试账号**：管理后台 → 系统设置里可填 ICP 备案号（网页页脚与登录页会显示，链接可跳转工信部），并可开启“登录页展示测试账号”，网页与小程序登录页都会显示。
+
+本地跑起来：
+
+1. 后端：`cd backend && .venv\Scripts\python -m uvicorn app.main:app --port 8000 --host 0.0.0.0`
+2. 微信开发者工具 → 导入 `miniprogram/`；`config.js` 改后端地址，`project.config.json` 填自己的 AppID（默认 `touristappid` 可先跑界面）。
+3. 详情 → 本地设置 → 勾选「不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书」，用分配的账号登录即可。
+
+工程自检（不需要开发者工具）：`node scripts/miniprogram-check.js`；tabBar 图标与默认头像由 `python scripts/miniprogram_assets.py` 生成。
+
+后端为小程序增加的只有三处、且向后兼容：登录 / 改密响应体多返回 `token`、`/api` 接受 `Authorization: Bearer` 或 `X-Auth-Token`、头像接口接受 `?token=`（`<image>` 不能带请求头）。网页端 Cookie 登录、接口路径与字段均未改动。
 
 ## 本地开发
 
@@ -127,8 +148,9 @@ API 文档（OpenAPI）：`http://localhost:8000/api/docs`
 ### 测试
 
 ```bash
-cd backend && .venv/Scripts/python -m pytest -q        # 169 个用例
+cd backend && .venv/Scripts/python -m pytest -q        # 194 个用例
 cd frontend && npm run build                           # 类型检查 + 构建
+node scripts/miniprogram-check.js                      # 小程序工程自检（WXML / 页面 / 事件绑定）
 ```
 
 - `tests/test_kinship.py`：称呼计算器预置测试集，直系 / 旁系 / 姻亲共 150+ 组用例（验收要求 ≥100）。
@@ -161,7 +183,11 @@ frontend/
   src/styles/          纸谱设计系统（纸色 / 墨线 / 朱砂、组件、图谱、族谱、页面）
   src/tree/layout.ts   族谱树布局（夫妻并排、多段婚姻、收养虚线）
   src/pages/           Network / Tree / Kinship / PersonDetail / Profile / Admin
-scripts/               备份与恢复
+scripts/               备份与恢复、小程序图标生成与工程自检
+miniprogram/           微信小程序（原生，无构建步骤）
+  pages/               登录 / 族谱 / 人物 / 称呼计算 / 文章 / 我的
+  utils/               请求层、格式化、Markdown、族谱布局
+docs/miniprogram/      小程序准备清单与技术方案
 docker-compose.yml
 ```
 
@@ -195,7 +221,7 @@ docker-compose.yml
 - **社会关系（按账号开通）**：朋友、同学、老师等社会关系默认对普通成员隐藏——看不到社会关系类型，也看不到任何社会关系。管理员在「管理后台 → 账号」为某个账号勾选「社会关系」后，该账号才能登记社会关系，且登记的关系只有他本人（和管理员）能看到。关闭后其登记的关系随之隐藏，数据保留，重新开通即恢复。管理员始终可用并可查看全部关系。族谱关系始终对所有人可见。关系网、人物关系、关系列表、路径查询、统计等接口都按此过滤。
 - **族谱“血亲”视图**（可在族谱页切换到「血亲旁系」）：显示直系血亲（上下各选定代数）和三代以内旁系血亲——兄弟姐妹、伯叔姑舅姨、堂表兄弟姐妹、侄甥，以及他们的配偶。默认的「上下三代」只显示直系上下与配偶，避免一打开就铺满整个旁系巨树。父母一行左侧为父系、右侧为母系，祖父母 / 外祖父母挂在各自子女上方。堂表兄弟姐妹的子女、侄孙、叔祖等四代旁系不显示；本人没有登记父母时按“沙漏”方式显示。
 - **CSV 批量导入**（管理后台 → 导入导出）：先导入人物、再导入关系，两个模板都可在页面下载。人物表支持农历 / 闰月 / 时辰（出生与去世各自独立）、在世、字号、堂号等；日期可写 1960、1960/5/1、1960年5月1日，农历可直接写“1798年闰二月初二寅时”。关系表每行为“人物A 是 人物B 的 [关系]”（父亲、母亲、儿子、妻子、配偶、哥哥…），同名人物写“姓名#出生年”或“#人物编号”。任何一行有错则整个文件不导入并列出行号与原因；同一关系表重复导入会自动跳过已有关系。
-- **生日提醒**：页头铃铛列出 30 天内过生日的在世人物（角标为 7 天内未读），区分农历 / 公历，农历生日换算为今年对应的公历日期。受隐私设置保护、当前用户看不到完整生日的人物不会出现。接口：`GET /api/notifications/birthdays?days=30`。
+- **生日提醒**：页头铃铛列出 30 天内过生日的在世人物（角标为 7 天内未读），区分农历 / 公历，农历生日换算为今年对应的公历日期。受隐私设置保护、当前用户看不到完整生日的人物不会出现；账号绑定人物后只提醒本人血亲，未绑定（如管理员账号）则显示全部可见生日。接口：`GET /api/notifications/birthdays?days=30`。
 
 ## 备份与恢复
 

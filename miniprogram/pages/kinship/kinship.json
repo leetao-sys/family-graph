@@ -1,0 +1,8 @@
+{
+  "navigationBarTitleText": "称呼计算",
+  "navigationBarBackgroundColor": "#f2ebdc",
+  "navigationBarTextStyle": "black",
+  "usingComponents": {
+    "person-picker": "/components/person-picker/index"
+  }
+}

@@ -1,0 +1,99 @@
+<view class="page me-page">
+  <view class="me-hero">
+    <view class="me-portrait" bindtap="openMyPerson">
+      <image wx:if="{{avatarUrl}}" class="me-avatar" src="{{avatarUrl}}" mode="aspectFill" />
+      <view wx:else class="me-avatar me-avatar-empty">我</view>
+    </view>
+    <view class="me-main">
+      <view class="me-name">{{person ? person.name : (user ? user.username : '未登录')}}</view>
+      <view class="me-sub">
+        <text class="me-role">{{roleText}}</text>
+        <text class="me-sep">·</text>
+        <text>账号 {{user ? user.username : '—'}}</text>
+      </view>
+      <view class="me-tags">
+        <text wx:if="{{!person}}" class="tag">未绑定人物</text>
+        <text wx:if="{{person && person.generation_name}}" class="tag">{{person.generation_name}}字辈</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="me-actions">
+    <view class="me-action" bindtap="openMyPerson">
+      <text class="me-action-mark">笺</text>
+      <text>我的资料</text>
+    </view>
+    <view class="me-action" bindtap="openKinship">
+      <text class="me-action-mark">称</text>
+      <text>称呼计算</text>
+    </view>
+    <view class="me-action" bindtap="openMap">
+      <text class="me-action-mark">图</text>
+      <text>族人地图</text>
+    </view>
+    <view class="me-action" bindtap="openPassword">
+      <text class="me-action-mark">密</text>
+      <text>修改密码</text>
+    </view>
+  </view>
+
+  <view class="section-title"><text class="text">近 30 天生日</text><view class="line"></view></view>
+
+  <view class="birthday-card card">
+    <view wx:if="{{loadingBirthdays}}" class="birthday-tip">载入中…</view>
+    <view wx:elif="{{birthdayError}}" class="birthday-tip birthday-error">{{birthdayError}}</view>
+    <view wx:elif="{{!birthdayBound}}" class="birthday-tip">账号尚未绑定人物，无法计算近亲生日</view>
+    <view wx:elif="{{!birthdays.length}}" class="birthday-tip">近 30 天没有亲属过生日</view>
+    <block wx:else>
+      <view
+        wx:for="{{birthdays}}"
+        wx:key="id"
+        class="birthday-row"
+        data-id="{{item.person.id}}"
+        bindtap="openBirthdayPerson"
+        hover-class="birthday-row-hover"
+      >
+        <image class="avatar birthday-avatar" src="{{item.avatar_url}}" mode="aspectFill" />
+        <view class="birthday-main">
+          <view class="birthday-name">
+            {{item.person.name}}
+            <text wx:if="{{item.is_self}}" class="birthday-self">我</text>
+          </view>
+          <view class="birthday-sub">{{item.calendar_text}} {{item.birth_text}}<text wx:if="{{item.age}}"> · {{item.age}} 岁</text></view>
+        </view>
+        <view class="birthday-when">
+          <view class="birthday-days">{{item.days_text}}</view>
+          <view class="birthday-date">{{item.date_text}}</view>
+        </view>
+      </view>
+    </block>
+  </view>
+
+  <view class="section-title"><text class="text">其 他</text><view class="line"></view></view>
+
+  <view class="menu card">
+    <view class="list-row" bindtap="logout" hover-class="menu-hover">
+      <text class="list-title">退出登录</text>
+      <view class="spacer"></view>
+      <text class="menu-arrow">›</text>
+    </view>
+    <view class="list-row" bindtap="showPrivacy" hover-class="menu-hover">
+      <text class="list-title">隐私说明</text>
+      <view class="spacer"></view>
+      <text class="menu-arrow">›</text>
+    </view>
+    <view class="list-row" bindtap="showAbout" hover-class="menu-hover">
+      <text class="list-title">关于本小程序</text>
+      <view class="spacer"></view>
+      <text class="menu-arrow">›</text>
+    </view>
+  </view>
+
+  <view class="me-logout btn btn-block" bindtap="logout">退 出 登 录</view>
+
+  <view class="me-foot">
+    <text>{{version}}</text>
+    <text class="me-foot-dot">·</text>
+    <text>纸谱 · 墨线</text>
+  </view>
+</view>

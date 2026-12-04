@@ -1,0 +1,62 @@
+<view class="page persons-page">
+  <view class="persons-head">
+    <view class="kicker">人 物</view>
+    <view class="title persons-title">名录</view>
+    <view class="muted small persons-desc">共 {{total}} 人 · 点开可看小传与亲属关系</view>
+  </view>
+
+  <view class="search persons-search">
+    <view class="search-icon"></view>
+    <input
+      class="search-input"
+      value="{{q}}"
+      placeholder="搜索姓名 / 曾用名 / 字号"
+      placeholder-class="field-placeholder"
+      confirm-type="search"
+      bindinput="onInput"
+      bindconfirm="onConfirm"
+    />
+    <text wx:if="{{q}}" class="persons-clear" bindtap="clearSearch">清空</text>
+  </view>
+
+  <view wx:if="{{error}}" class="persons-error">{{error}}</view>
+
+  <view class="persons-list">
+    <view
+      wx:for="{{items}}"
+      wx:key="id"
+      class="person-item"
+      data-id="{{item.id}}"
+      bindtap="openPerson"
+      hover-class="person-item-hover"
+    >
+      <view class="person-item-seal">{{item.initial}}</view>
+      <image
+        class="avatar person-item-avatar {{item.is_living === false ? 'avatar-deceased' : ''}}"
+        src="{{item.avatar_url}}"
+        mode="aspectFill"
+      />
+      <view class="person-item-main">
+        <view class="person-item-name">
+          {{item.name}}
+          <text wx:if="{{item.is_living === false}}" class="person-gu">故</text>
+        </view>
+        <view class="person-item-sub">
+          <text wx:if="{{item.hint}}">{{item.hint}}</text>
+          <text wx:if="{{item.hint && item.years_text}}"> · </text>
+          <text wx:if="{{item.years_text}}">{{item.years_text}}</text>
+          <text wx:if="{{!item.hint && !item.years_text}}">谱中人物</text>
+        </view>
+        <view wx:if="{{item.gen_text}}" class="person-item-gen">{{item.gen_text}}</view>
+      </view>
+      <view class="person-item-arrow">›</view>
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading">载 入 中 …</view>
+  <view wx:elif="{{!items.length && !error}}" class="empty">
+    <view class="empty-title">{{q ? '未找到此人' : '暂无人物'}}</view>
+    <view class="empty-hint">{{q ? '换个姓名或字号再试' : '请先在网页端录入人物'}}</view>
+  </view>
+  <view wx:elif="{{done && items.length}}" class="persons-end">— 已到最末 —</view>
+</view>

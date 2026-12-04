@@ -18,7 +18,10 @@ services:
       retries: 20
 
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      args:
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
     image: ${IMAGE_REPO:-family-graph}:backend-${IMAGE_TAG:-latest}
     restart: unless-stopped
     depends_on:
@@ -37,13 +40,18 @@ services:
       - media:/data/media
 
   web:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
     image: ${IMAGE_REPO:-family-graph}:web-${IMAGE_TAG:-latest}
     restart: unless-stopped
     depends_on:
       - backend
     ports:
-      - "${WEB_PORT:-8080}:80"
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+
+  # 域名 HTTPS 由 1Panel 的 OpenResty 统一处理，不再在本 compose 中启动 Caddy
 
   # 每日自动备份数据库与头像，保留 BACKUP_KEEP_DAYS 天
   backup:

@@ -1,0 +1,128 @@
+.picker-mask {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 900;
+  background: rgba(29, 24, 18, 0);
+  visibility: hidden;
+  transition: background 220ms ease;
+}
+
+.picker-mask.show {
+  background: rgba(29, 24, 18, 0.42);
+  visibility: visible;
+}
+
+.picker-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 82vh;
+  display: flex;
+  flex-direction: column;
+  padding: 26rpx 28rpx calc(20rpx + env(safe-area-inset-bottom));
+  background: #fbf6ea;
+  border-top: 1rpx solid #bdae94;
+  transform: translateY(102%);
+  transition: transform 240ms cubic-bezier(0.22, 0.7, 0.2, 1);
+  border-radius: 6rpx 6rpx 0 0;
+}
+
+.picker-mask.show .picker-sheet {
+  transform: translateY(0);
+}
+
+.picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 18rpx;
+}
+
+.picker-title {
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 32rpx;
+  letter-spacing: 0.14em;
+  color: #3b3328;
+}
+
+.picker-close {
+  font-size: 26rpx;
+  color: #8c806d;
+  padding: 8rpx 4rpx 8rpx 20rpx;
+}
+
+.picker-search {
+  flex: none;
+}
+
+.picker-list {
+  margin-top: 16rpx;
+  height: 56vh;
+}
+
+.picker-row {
+  display: flex;
+  align-items: center;
+  padding: 18rpx 12rpx;
+  border-bottom: 1rpx solid #d7cab4;
+}
+
+.picker-row-hover {
+  background: rgba(228, 216, 195, 0.45);
+}
+
+.picker-avatar {
+  width: 76rpx;
+  height: 76rpx;
+  margin-right: 20rpx;
+}
+
+.picker-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.picker-name {
+  font-size: 30rpx;
+  color: #1d1812;
+  letter-spacing: 0.04em;
+}
+
+.picker-deceased {
+  display: inline-block;
+  margin-left: 8rpx;
+  padding: 0 6rpx;
+  font-size: 19rpx;
+  color: #4e6b70;
+  border: 1rpx solid #4e6b70;
+  line-height: 1.5;
+  vertical-align: 2rpx;
+}
+
+.picker-sub {
+  margin-top: 2rpx;
+  font-size: 23rpx;
+  color: #8c806d;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.picker-tip {
+  padding: 30rpx 0;
+  text-align: center;
+  font-size: 24rpx;
+  color: #8c806d;
+  letter-spacing: 0.1em;
+}
+
+.picker-error {
+  padding: 30rpx 0;
+  text-align: center;
+  font-size: 25rpx;
+  color: #a53a29;
+}

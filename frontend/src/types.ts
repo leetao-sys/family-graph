@@ -1,5 +1,20 @@
 export type Gender = "male" | "female" | "unknown";
 
+/** 未登录也能读的站点配置（登录页 / 页脚 / 小程序共用） */
+export interface TestAccount {
+  username: string;
+  password: string;
+  note?: string;
+}
+
+export interface PublicSettings {
+  site_name: string;
+  icp_number: string;
+  icp_url: string;
+  /** 仅当管理员开启「在登录页展示测试账号」时下发 */
+  test_account?: TestAccount;
+}
+
 export interface PersonBrief {
   id: number;
   name: string;

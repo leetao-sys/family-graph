@@ -1,0 +1,63 @@
+{
+  "pages": [
+    "pages/network/network",
+    "pages/tree/tree",
+    "pages/map/map",
+    "pages/persons/persons",
+    "pages/articles/articles",
+    "pages/me/me",
+    "pages/login/login",
+    "pages/person/person",
+    "pages/kinship/kinship",
+    "pages/article/article",
+    "pages/password/password"
+  ],
+  "window": {
+    "backgroundTextStyle": "dark",
+    "backgroundColor": "#f2ebdc",
+    "navigationBarBackgroundColor": "#f2ebdc",
+    "navigationBarTitleText": "家族关系图谱",
+    "navigationBarTextStyle": "black"
+  },
+  "tabBar": {
+    "color": "#8c806d",
+    "selectedColor": "#a53a29",
+    "backgroundColor": "#fbf6ea",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/network/network",
+        "text": "关系",
+        "iconPath": "images/tab-network.png",
+        "selectedIconPath": "images/tab-network-on.png"
+      },
+      {
+        "pagePath": "pages/tree/tree",
+        "text": "族谱",
+        "iconPath": "images/tab-tree.png",
+        "selectedIconPath": "images/tab-tree-on.png"
+      },
+      {
+        "pagePath": "pages/persons/persons",
+        "text": "人物",
+        "iconPath": "images/tab-person.png",
+        "selectedIconPath": "images/tab-person-on.png"
+      },
+      {
+        "pagePath": "pages/articles/articles",
+        "text": "文章",
+        "iconPath": "images/tab-article.png",
+        "selectedIconPath": "images/tab-article-on.png"
+      },
+      {
+        "pagePath": "pages/me/me",
+        "text": "我的",
+        "iconPath": "images/tab-me.png",
+        "selectedIconPath": "images/tab-me-on.png"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}
