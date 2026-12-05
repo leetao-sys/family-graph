@@ -87,11 +87,6 @@ function request(path, options) {
           reject(new ApiError(401, "登录已过期，请重新登录"));
           return;
         }
-        if (status === 403 && body && String(body.detail || "").indexOf("初始密码") >= 0) {
-          wx.reLaunch({ url: "/pages/password/password?forced=1" });
-          reject(new ApiError(403, body.detail));
-          return;
-        }
         let detail = body;
         if (body && typeof body === "object" && !Array.isArray(body) && "detail" in body) detail = body.detail;
         const warnings =

@@ -10,7 +10,7 @@ from ..db import get_db
 from ..deps import current_user
 from ..lunar import format_lunar, next_lunar_birthday, next_solar_birthday
 from ..models import Person, User
-from ..services import graph_data, person_brief
+from ..services import graph_data, person_brief, visible_person_ids
 from .history import _visibility
 
 router = APIRouter(prefix="/api", tags=["消息通知"])
@@ -96,15 +96,21 @@ def birthdays(
 ):
     t = today or date.today()
     gd = graph_data(db)
+    allowed_ids = visible_person_ids(db, user, gd)
     bound = bool(user.person_id and user.person_id in gd.kin.persons)
-    # 账号未绑定人物时不做血亲过滤（管理员 / 旁观账号仍能看到可见范围内的生日），
-    # 绑定后只推送本人血亲，避免整个家族的生日都涌进来。
-    allowed = blood_kin_ids(gd, user.person_id) if bound else None
+    if bound:
+        allowed = blood_kin_ids(gd, user.person_id)
+        if allowed_ids is not None:
+            allowed &= allowed_ids
+    elif user.role == "admin":
+        allowed = None
+    else:
+        allowed = set()
     return {
         "today": t.isoformat(),
         "days": days,
         "bound": bound,
-        "scope": "blood" if bound else "all",
-        "reason": None if bound else "账号尚未绑定人物，显示全部可见生日",
+        "scope": "blood" if bound else "none",
+        "reason": None if bound else "账号尚未绑定人物",
         "items": upcoming_birthdays(db, user, days, t, allowed),
     }

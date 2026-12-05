@@ -12,8 +12,10 @@ from ..services import (
     person_brief,
     relation_label,
     rel_visible_clause,
-    relation_types,
     require_person,
+    require_visible_person,
+    relation_types,
+    visible_person_ids,
 )
 
 router = APIRouter(prefix="/api", tags=["图谱"])
@@ -34,8 +36,9 @@ def network(
     db: Session = Depends(get_db),
 ):
     """以 center 为中心按层展开的关系网（按需加载，只取指定层数的邻接数据）。"""
-    require_person(db, center)
     gd = graph_data(db)
+    visible = visible_person_ids(db, user, gd)
+    require_visible_person(db, user, center, gd)
     type_map = relation_types(db)
     allowed = {int(x) for x in types.split(",") if x.strip().isdigit()} if types else None
 
@@ -44,10 +47,14 @@ def network(
 
     def neighbors(u):
         for v, rid, tid in gd.adj.get(u, ()):
+            if visible is not None and v not in visible:
+                continue
             if gd.rel_visible(rid, user):
                 yield v, rid, tid
         if with_derived:  # 兄弟姐妹由共同父母推导，也作为一度关系展示
             for s in sorted(gd.kin.siblings(u)):
+                if visible is not None and s not in visible:
+                    continue
                 yield s, None, sib_type.id
 
     level = {center: 0}
@@ -67,14 +74,18 @@ def network(
         frontier = nxt
 
     ids = list(level)
-    stmt = select(Relationship).where(
+    rel_stmt = select(Relationship).where(
         Relationship.person_a_id.in_(ids), Relationship.person_b_id.in_(ids), rel_visible_clause(db, user)
     )
+    if visible is not None:
+        rel_stmt = rel_stmt.where(
+            Relationship.person_a_id.in_(visible), Relationship.person_b_id.in_(visible)
+        )
     if allowed is not None:
-        stmt = stmt.where(Relationship.type_id.in_(allowed))
-    rels = db.scalars(stmt).all()
+        rel_stmt = rel_stmt.where(Relationship.type_id.in_(allowed))
+    rels = db.scalars(rel_stmt).all()
     persons = {p.id: p for p in db.scalars(select(Person).where(Person.id.in_(ids)))}
-    terms = gd.kin.terms_from(center, ids, kinship_rules(db))
+    terms = gd.kin.terms_from(center, ids, kinship_rules(db), allowed=visible)
     accounts = _account_ids(db, ids)
 
     nodes = []
@@ -126,14 +137,15 @@ def network(
 def tree(
     root: int,
     mode: str = Query("hourglass", pattern="^(ancestors|descendants|hourglass|blood)$"),
-    gen: int = Query(3, ge=1, le=10),
+    gen: int = Query(3, ge=1, le=60),
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
     """族谱子图：祖先 / 后代 / 沙漏 / 血亲，按世代上下各 gen 代。布局在前端完成。
     血亲 = 直系血亲（上下各 gen 代）+ 三代以内旁系血亲：兄弟姐妹、伯叔姑舅姨、堂表兄弟姐妹、侄甥。"""
-    require_person(db, root)
     gd = graph_data(db)
+    visible = visible_person_ids(db, user, gd)
+    require_visible_person(db, user, root, gd)
     kin = gd.kin
     include = {root}
     if mode in ("ancestors", "hourglass", "blood"):
@@ -143,7 +155,7 @@ def tree(
             nxt = []
             for x in frontier:
                 for p, kind in kin.parents.get(x, ()):
-                    if kind != "step" and p not in include:
+                    if kind != "step" and p not in include and (visible is None or p in visible):
                         include.add(p)
                         nxt.append(p)
             frontier = nxt
@@ -153,16 +165,22 @@ def tree(
             nxt = []
             for x in frontier:
                 for q, _ in kin.spouses.get(x, ()):
-                    include.add(q)
+                    if visible is None or q in visible:
+                        include.add(q)
                 if level == gen:
                     continue
                 for c, kind in kin.children.get(x, ()):
-                    if kind != "step" and c not in include:
+                    if kind != "step" and c not in include and (visible is None or c in visible):
                         include.add(c)
                         nxt.append(c)
             frontier = nxt
     if mode == "blood":
-        include |= _collateral_within_three(kin, root)
+        collateral = _collateral_within_three(kin, root)
+        if visible is not None:
+            collateral &= visible
+        include |= collateral
+    if visible is not None:
+        include &= visible
     persons = {p.id: p for p in db.scalars(select(Person).where(Person.id.in_(include)))}
     accounts = _account_ids(db, include)
     out_persons = {}
@@ -219,10 +237,11 @@ def path(
     db: Session = Depends(get_db),
 ):
     """两人之间的最短关系路径（全部关系类型）。"""
-    require_person(db, source)
-    require_person(db, target)
     gd = graph_data(db)
-    found = gd.shortest_social_path(source, target, viewer=user)
+    visible = visible_person_ids(db, user, gd)
+    require_visible_person(db, user, source, gd)
+    require_visible_person(db, user, target, gd)
+    found = gd.shortest_social_path(source, target, viewer=user, allowed=visible)
     if not found:
         return {"found": False, "nodes": [], "edges": []}
     nodes, rel_ids = found
@@ -241,32 +260,48 @@ def path(
 @router.get("/kinship")
 def kinship(a: int, b: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """称呼计算：a_to_b 为“A 称呼 B 为 …”，b_to_a 为“B 称呼 A 为 …”。"""
-    pa, pb = require_person(db, a), require_person(db, b)
     gd = graph_data(db)
+    visible = visible_person_ids(db, user, gd)
+    require_visible_person(db, user, a, gd)
+    require_visible_person(db, user, b, gd)
+    pa, pb = require_person(db, a), require_person(db, b)
     rules = kinship_rules(db)
     if a == b:
         raise HTTPException(422, "请选择两个不同的人物")
     return {
         "a": person_brief(pa, gd),
         "b": person_brief(pb, gd),
-        "a_to_b": gd.kin.kinship(a, b, rules),
-        "b_to_a": gd.kin.kinship(b, a, rules),
+        "a_to_b": gd.kin.kinship(a, b, rules, allowed=visible),
+        "b_to_a": gd.kin.kinship(b, a, rules, allowed=visible),
     }
 
 
 @router.get("/graph/stats")
 def stats(user: User = Depends(current_user), db: Session = Depends(get_db)):
     gd = graph_data(db)
+    visible = visible_person_ids(db, user, gd)
+    ids = set(gd.info) if visible is None else visible
     genders = {"male": 0, "female": 0, "unknown": 0}
-    for p in gd.info.values():
-        genders[p.gender if p.gender in genders else "unknown"] += 1
+    for pid in ids:
+        p = gd.info.get(pid)
+        if p:
+            genders[p.gender if p.gender in genders else "unknown"] += 1
     gens: dict[int, int] = {}
-    for g in gd.generations.values():
-        gens[g] = gens.get(g, 0) + 1
-    kin_parent_edges = sum(len(v) for v in gd.kin.parents.values())
+    for pid in ids:
+        g = gd.generations.get(pid)
+        if g is not None:
+            gens[g] = gens.get(g, 0) + 1
+    rel_pairs = set()
+    for pid in ids:
+        for other, rid, _ in gd.adj.get(pid, ()):
+            if other in ids and gd.rel_visible(rid, user):
+                rel_pairs.add((min(pid, other), max(pid, other)))
+    kin_parent_edges = sum(
+        1 for child in ids for parent, _ in gd.kin.parents.get(child, ()) if parent in ids
+    )
     return {
-        "persons": len(gd.info),
-        "relationships": sum(1 for v in gd.adj.values() for _, rid, _ in v if gd.rel_visible(rid, user)) // 2,
+        "persons": len(ids),
+        "relationships": len(rel_pairs),
         "parent_links": kin_parent_edges,
         "genders": genders,
         "generations": dict(sorted(gens.items())),

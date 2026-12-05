@@ -120,7 +120,6 @@ function MarkdownEditor({ value, onChange, minHeight, id }: { value: string; onC
             className="md-input"
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder="支持 Markdown：# 标题、**加粗**、- 列表、> 引用、[链接](https://…)"
             style={{ minHeight }}
           />
         )}

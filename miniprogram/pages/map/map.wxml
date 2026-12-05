@@ -1,10 +1,24 @@
 <view class="map-page">
   <view class="map-head">
-    <view class="kicker">地 图</view>
     <view class="map-title">族人分布</view>
     <view class="map-sub">
-      已定位 {{mappedCount}} 人 · {{groups.length}} 个地点<text wx:if="{{unlocated}}"> · {{unlocated}} 人暂无坐标</text>
+      <block wx:if="{{searched}}">找到 {{resultCount}} 人</block>
+      <block wx:else>{{mappedCount}} 人 · {{totalPlaces}} 个地点<text wx:if="{{unlocated}}"> · {{unlocated}} 人暂无坐标</text></block>
     </view>
+  </view>
+
+  <view class="map-search">
+    <input
+      class="map-search-input"
+      value="{{query}}"
+      placeholder="输入姓名搜索"
+      placeholder-class="map-search-placeholder"
+      confirm-type="search"
+      bindinput="onQuery"
+      bindconfirm="search"
+    />
+    <view wx:if="{{query}}" class="map-search-clear" bindtap="clearQuery">×</view>
+    <view class="map-search-btn" bindtap="search">搜索</view>
   </view>
 
   <view wx:if="{{loading}}" class="map-state">
@@ -19,13 +33,17 @@
     </view>
   </view>
 
-  <view wx:elif="{{!groups.length}}" class="map-state">
+  <view wx:elif="{{!totalPlaces}}" class="map-state">
     <view class="map-state-card card">
       <view class="map-state-title">还没有可定位的地址</view>
-      <view class="map-state-msg">
-        在管理端填好高德 Web 服务 Key 后，点「补全缺失坐标」；也可以先在网页版打开一次地图，让地址生成坐标。
-      </view>
       <view class="btn btn-sm" bindtap="retry">重新载入</view>
+    </view>
+  </view>
+
+  <view wx:elif="{{searched && !groups.length}}" class="map-state">
+    <view class="map-state-card card">
+      <view class="map-state-title">没有找到「{{query}}」</view>
+      <view class="btn btn-sm" bindtap="clearQuery">显示全部</view>
     </view>
   </view>
 
@@ -44,48 +62,33 @@
         enable-scroll
         bindmarkertap="onMarkerTap"
       ></map>
-    </view>
 
-    <scroll-view
-      class="map-list"
-      scroll-y
-      enhanced
-      show-scrollbar="{{false}}"
-      scroll-into-view="{{scrollInto}}"
-      scroll-with-animation
-    >
-      <view class="map-list-inner">
-        <view
-          wx:for="{{groups}}"
-          wx:key="address"
-          id="place-{{index}}"
-          class="map-place {{selectedIndex === index ? 'is-on' : ''}}"
-          data-index="{{index}}"
-          bindtap="onGroupTap"
-        >
-          <view class="map-place-top">
-            <view class="map-place-address">{{item.address}}</view>
-            <view class="map-place-count">{{item.people.length}} 人</view>
-          </view>
-          <view class="map-place-sub">
-            {{item.sourceText}}<text wx:if="{{item.formatted && item.formatted !== item.address}}"> · {{item.formatted}}</text>
-          </view>
-          <view class="map-people">
-            <view
-              wx:for="{{item.people}}"
-              wx:for-item="person"
-              wx:key="id"
-              class="map-person"
-              data-id="{{person.id}}"
-              catchtap="openPerson"
-            >
-              <image class="map-avatar {{person.deceased ? 'is-deceased' : ''}}" src="{{person.avatar}}" mode="aspectFill" />
-              <text class="map-person-name">{{person.name}}</text>
-            </view>
-          </view>
+      <view wx:if="{{panelVisible}}" class="map-panel">
+        <view class="map-panel-head">
+          <view class="map-panel-title">{{panelAddress}}</view>
+          <view class="map-panel-close" bindtap="closePanel">×</view>
         </view>
-        <view class="map-foot">共 {{groups.length}} 个地点 · 点标记或地点查看人物</view>
+        <view class="map-panel-sub">{{panelSub}}</view>
+        <scroll-view class="map-panel-people" scroll-y enhanced show-scrollbar="{{false}}" style="height:{{panelListHeight}}vh;">
+          <view
+            wx:for="{{panelPeople}}"
+            wx:key="id"
+            class="map-panel-person"
+            data-id="{{item.id}}"
+            bindtap="openPerson"
+            hover-class="map-panel-person-hover"
+          >
+            <image class="map-panel-avatar {{item.deceased ? 'is-deceased' : ''}}" src="{{item.avatar}}" mode="aspectFill" />
+            <view class="map-panel-person-main">
+              <view class="map-panel-person-name">
+                {{item.name}}<text wx:if="{{item.deceased}}" class="map-panel-gu">故</text>
+              </view>
+              <view class="map-panel-person-sub">{{item.years}}{{item.ageText ? ' · ' + item.ageText : ''}}{{item.genText ? ' · ' + item.genText : ''}}</view>
+            </view>
+            <text class="map-panel-arrow">›</text>
+          </view>
+        </scroll-view>
       </view>
-    </scroll-view>
+    </view>
   </block>
 </view>

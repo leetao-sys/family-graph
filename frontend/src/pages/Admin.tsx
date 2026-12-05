@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Download, KeyRound, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { Download, Eye, KeyRound, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { del, get, post, put, qs, upload } from "../api";
 import { useAuth } from "../auth";
 import PersonForm from "../components/PersonForm";
@@ -15,6 +15,7 @@ const SECTIONS = [
   ["relationships", "关系"],
   ["types", "关系类型"],
   ["users", "账号"],
+  ["wechat", "微信用户"],
   ["rules", "称谓规则"],
   ["audit", "审计日志"],
   ["data", "备份与导入"],
@@ -40,6 +41,7 @@ export default function Admin() {
       {section === "relationships" && <AdminRelationships />}
       {section === "types" && <AdminTypes />}
       {section === "users" && <AdminUsers />}
+      {section === "wechat" && <AdminWechatUsers />}
       {section === "rules" && <AdminRules />}
       {section === "audit" && <AdminAudit />}
       {section === "data" && <AdminData />}
@@ -69,9 +71,6 @@ function Overview() {
             <div className="num">{s[k]}</div>
           </Link>
         ))}
-      </div>
-      <div className="card card-body small muted">
-        数据备份：可在「备份与导入」中导出/恢复完整 JSON 备份（人物、关系、文章等）；Docker 部署时 backup 服务仍每日备份数据库与头像文件。
       </div>
     </div>
   );
@@ -453,6 +452,15 @@ interface AdminUser extends User {
   locked: boolean;
 }
 
+function scopeText(u: AdminUser) {
+  if (!u.person_id) return "—";
+  if (u.role === "admin") return "全部";
+  if (u.person_scope === "whitelist") return `白名单 ${u.person_access_ids?.length || 0}`;
+  if (u.person_scope === "blacklist") return `黑名单 ${u.person_access_ids?.length || 0}`;
+  if (u.person_scope === "none") return "不可见";
+  return "全部";
+}
+
 function AdminUsers() {
   const { user: me } = useAuth();
   const toast = useToast();
@@ -461,6 +469,11 @@ function AdminUsers() {
   const [creating, setCreating] = useState<{ username: string; role: string; person: PersonBrief | null } | null>(null);
   const [binding, setBinding] = useState<AdminUser | null>(null);
   const [secret, setSecret] = useState<{ username: string; password: string } | null>(null);
+  const [accessUser, setAccessUser] = useState<AdminUser | null>(null);
+  const [personScope, setPersonScope] = useState<User["person_scope"]>("all");
+  const [accessIds, setAccessIds] = useState<number[]>([]);
+  const [allPersons, setAllPersons] = useState<PersonBrief[] | null>(null);
+  const [personQ, setPersonQ] = useState("");
   const load = useCallback(() => {
     get<AdminUser[]>("/api/admin/users").then(setUsers);
   }, []);
@@ -505,6 +518,33 @@ function AdminUsers() {
       toast("error", (e as Error).message);
     }
   };
+  const openAccess = (u: AdminUser) => {
+    setAccessUser(u);
+    setPersonScope(u.person_scope || "all");
+    setAccessIds(u.person_access_ids || []);
+    setPersonQ("");
+    if (!allPersons) {
+      get<{ items: PersonBrief[] }>("/api/persons?size=5000")
+        .then((r) => setAllPersons(r.items))
+        .catch(() => setAllPersons([]));
+    }
+  };
+  const saveAccess = async () => {
+    if (!accessUser) return;
+    try {
+      await put(`/api/admin/users/${accessUser.id}`, {
+        person_scope: personScope,
+        person_access_ids: personScope === "whitelist" || personScope === "blacklist" ? accessIds : [],
+      });
+      setAccessUser(null);
+      toast("success", "已更新");
+      load();
+    } catch (e) {
+      toast("error", (e as Error).message);
+    }
+  };
+  const toggleAccess = (id: number) =>
+    setAccessIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
 
   return (
     <div className="card">
@@ -521,7 +561,7 @@ function AdminUsers() {
           <div className="table-wrap">
             <table className="table">
               <thead>
-                <tr><th>用户名</th><th>绑定人物</th><th>角色</th><th title="开通后该账号可登记社会关系，且只有他自己能看到">社会关系</th><th>状态</th><th className="hide-mobile">最近登录</th><th style={{ width: 150 }} /></tr>
+                <tr><th>用户名</th><th>绑定人物</th><th>可见人物</th><th>角色</th><th title="开通后该账号可登记社会关系，且只有他自己能看到">社会关系</th><th>状态</th><th className="hide-mobile">最近登录</th><th style={{ width: 200 }} /></tr>
               </thead>
               <tbody>
                 {users.map((u) => (
@@ -530,6 +570,7 @@ function AdminUsers() {
                     <td>
                       {u.person ? <PersonLine p={u.person} /> : <span className="muted">未绑定</span>}
                     </td>
+                    <td className="small">{scopeText(u)}</td>
                     <td>
                       <select className="select" style={{ height: 30, width: 96 }} value={u.role} disabled={u.id === me?.id} onChange={(e) => update(u, { role: e.target.value })} aria-label="角色">
                         <option value="member">成员</option>
@@ -555,13 +596,15 @@ function AdminUsers() {
                       <div className="row wrap" style={{ gap: 4 }}>
                         {u.is_active ? <span className="badge">启用</span> : <span className="badge danger">停用</span>}
                         {u.locked && <span className="badge warning">锁定中</span>}
-                        {u.must_change_password && <span className="badge warning">待改密</span>}
+                        {u.must_change_password && <span className="badge warning" title={u.wechat_bound ? "已绑定微信，小程序可一键登录；网页端首次登录仍需改密" : ""}>待改密</span>}
+                        {u.wechat_bound && <span className="badge" title="该账号已绑定微信，可在小程序登录">已绑微信</span>}
                       </div>
                     </td>
                     <td className="hide-mobile small">{u.last_login_at ? new Date(u.last_login_at + "Z").toLocaleString() : "—"}</td>
                     <td>
                       <div className="row" style={{ gap: 2 }}>
                         <button className="icon-btn" title="绑定人物" aria-label="绑定人物" onClick={() => setBinding(u)}><Pencil size={16} /></button>
+                        <button className="icon-btn" title="人物可见范围" aria-label="人物可见范围" onClick={() => openAccess(u)}><Eye size={16} /></button>
                         <button className="icon-btn" title="重置密码" aria-label="重置密码" onClick={() => reset(u)}><KeyRound size={16} /></button>
                         {u.id !== me?.id && (
                           <button className="btn btn-sm btn-ghost" onClick={() => update(u, { is_active: !u.is_active })}>{u.is_active ? "停用" : "启用"}</button>
@@ -608,6 +651,70 @@ function AdminUsers() {
           </div>
         </Modal>
       )}
+      {accessUser && (
+        <Modal
+          title={`人物可见范围：${accessUser.username}`}
+          onClose={() => setAccessUser(null)}
+          footer={<><button className="btn" onClick={() => setAccessUser(null)}>取消</button><button className="btn btn-primary" onClick={saveAccess}>保存</button></>}
+        >
+          <div className="stack">
+            <div className="field">
+              <label>范围</label>
+              <select
+                className="select"
+                value={personScope === "all" ? "all" : personScope === "none" ? "none" : "partial"}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === "partial") {
+                    setPersonScope(personScope === "whitelist" || personScope === "blacklist" ? personScope : "whitelist");
+                  } else {
+                    setPersonScope(v as User["person_scope"]);
+                  }
+                }}
+              >
+                <option value="all">全部人物</option>
+                <option value="partial">部分人物</option>
+                <option value="none">全部不可见</option>
+              </select>
+            </div>
+            {(personScope === "whitelist" || personScope === "blacklist") && (
+              <>
+                <div className="field">
+                  <label>名单</label>
+                  <select className="select" value={personScope} onChange={(e) => setPersonScope(e.target.value as User["person_scope"])}>
+                    <option value="whitelist">白名单</option>
+                    <option value="blacklist">黑名单</option>
+                  </select>
+                </div>
+                <input
+                  className="input"
+                  value={personQ}
+                  onChange={(e) => setPersonQ(e.target.value)}
+                  placeholder="搜索姓名"
+                />
+                <div className="card" style={{ maxHeight: 260, overflow: "auto", padding: "4px 10px" }}>
+                  {!allPersons ? (
+                    <ListSkeleton rows={4} />
+                  ) : (
+                    allPersons
+                      .filter((p) => !personQ || p.name.includes(personQ))
+                      .map((p) => (
+                        <label key={p.id} className="checkbox" style={{ display: "flex", padding: "6px 4px" }}>
+                          <input
+                            type="checkbox"
+                            checked={accessIds.includes(p.id)}
+                            onChange={() => toggleAccess(p.id)}
+                          />{" "}
+                          {p.name}
+                        </label>
+                      ))
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
@@ -632,6 +739,254 @@ function BindModal({ user, onClose, onSave }: { user: AdminUser; onClose: () => 
         <span className="muted small">一个账号只能绑定一位人物，已绑定其他账号的人物无法选择。</span>
       </div>
     </Modal>
+  );
+}
+
+/* ---------------- 微信用户 ---------------- */
+interface AdminWechatUser {
+  id: number;
+  remark: string;
+  bind_code: string;
+  openid_tail: string;
+  has_openid: boolean;
+  user_id: number | null;
+  username: string | null;
+  person: PersonBrief | null;
+  bound: boolean;
+  is_active: boolean;
+  last_login_at: string | null;
+  created_at: string | null;
+}
+
+function AdminWechatUsers() {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [rows, setRows] = useState<AdminWechatUser[] | null>(null);
+  const [accounts, setAccounts] = useState<AdminUser[]>([]);
+  const [creating, setCreating] = useState<{ remark: string; userId: string } | null>(null);
+  const [binding, setBinding] = useState<AdminWechatUser | null>(null);
+  const [bindUserId, setBindUserId] = useState("");
+  const [secret, setSecret] = useState<AdminWechatUser | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => {
+    get<AdminWechatUser[]>("/api/admin/wechat-users")
+      .then(setRows)
+      .catch(() => setRows([]));
+  }, []);
+  useEffect(() => {
+    load();
+    get<AdminUser[]>("/api/admin/users").then(setAccounts).catch(() => {});
+  }, [load]);
+
+  const create = async () => {
+    if (!creating || busy) return;
+    setBusy(true);
+    try {
+      const row = await post<AdminWechatUser>("/api/admin/wechat-users", {
+        remark: creating.remark.trim(),
+        user_id: creating.userId ? Number(creating.userId) : null,
+      });
+      setCreating(null);
+      setSecret(row);
+      load();
+    } catch (e) {
+      toast("error", (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const openBind = (row: AdminWechatUser) => {
+    setBinding(row);
+    setBindUserId(row.user_id ? String(row.user_id) : "");
+  };
+  const saveBind = async () => {
+    if (!binding || !bindUserId) return toast("error", "请选择要绑定的账号");
+    try {
+      await put(`/api/admin/wechat-users/${binding.id}`, { user_id: Number(bindUserId) });
+      toast("success", "已绑定");
+      setBinding(null);
+      load();
+    } catch (e) {
+      toast("error", (e as Error).message);
+    }
+  };
+  const unbind = async (row: AdminWechatUser) => {
+    if (!(await confirm({ title: "解除微信绑定", message: `解除后，该微信当前登录会立即失效，再次登录将提示联系管理员。继续吗？`, danger: true, okText: "解除" }))) return;
+    try {
+      await put(`/api/admin/wechat-users/${row.id}`, { unbind: true });
+      toast("success", "已解除绑定");
+      load();
+    } catch (e) {
+      toast("error", (e as Error).message);
+    }
+  };
+  const toggle = async (row: AdminWechatUser) => {
+    try {
+      await put(`/api/admin/wechat-users/${row.id}`, { is_active: !row.is_active });
+      load();
+    } catch (e) {
+      toast("error", (e as Error).message);
+    }
+  };
+  const remove = async (row: AdminWechatUser) => {
+    if (!(await confirm({ title: "删除微信用户", message: `删除后该微信会从绑定列表移除，再次登录需要重新绑定。确定删除 ${row.remark || row.bind_code} 吗？`, danger: true, okText: "删除" }))) return;
+    try {
+      await del(`/api/admin/wechat-users/${row.id}`);
+      load();
+    } catch (e) {
+      toast("error", (e as Error).message);
+    }
+  };
+
+  return (
+    <div className="card">
+      <div className="card-body stack">
+        <div className="muted small">
+          成员首次微信登录后会自动出现在这里；选择账号绑定，或先新增并生成绑定码。一个账号可绑定多个微信。
+        </div>
+        <div className="row">
+          <span className="spacer" />
+          <button className="btn btn-primary" onClick={() => setCreating({ remark: "", userId: "" })}>
+            <Plus size={16} /> 新增微信用户
+          </button>
+        </div>
+        {!rows ? (
+          <ListSkeleton />
+        ) : rows.length === 0 ? (
+          <Empty title="还没有微信用户" />
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>备注</th>
+                  <th>绑定账号</th>
+                  <th>微信</th>
+                  <th>绑定码</th>
+                  <th className="hide-mobile">最近登录</th>
+                  <th>状态</th>
+                  <th style={{ width: 210 }} />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.id}>
+                    <td>{row.remark || <span className="muted">未备注</span>}</td>
+                    <td>
+                      {row.username ? (
+                        <span>
+                          {row.username}
+                          {row.person && <span className="muted small">（{row.person.name}）</span>}
+                        </span>
+                      ) : (
+                        <span className="badge warning">待绑定</span>
+                      )}
+                    </td>
+                    <td className="small">{row.has_openid ? `…${row.openid_tail}` : <span className="muted">未登录过</span>}</td>
+                    <td><code style={{ userSelect: "all" }}>{row.bind_code}</code></td>
+                    <td className="hide-mobile small">{row.last_login_at ? new Date(row.last_login_at + "Z").toLocaleString() : "—"}</td>
+                    <td>{row.is_active ? <span className="badge">启用</span> : <span className="badge danger">停用</span>}</td>
+                    <td>
+                      <div className="row" style={{ gap: 4 }}>
+                        <button className="btn btn-sm" onClick={() => openBind(row)}>
+                          {row.bound ? "改绑" : "绑定账号"}
+                        </button>
+                        {row.bound && (
+                          <button className="btn btn-sm btn-ghost" onClick={() => unbind(row)}>解绑</button>
+                        )}
+                        <button className="btn btn-sm btn-ghost" onClick={() => toggle(row)}>
+                          {row.is_active ? "停用" : "启用"}
+                        </button>
+                        <button className="icon-btn" title="删除" aria-label="删除微信用户" onClick={() => remove(row)}>
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {creating && (
+        <Modal
+          title="新增微信用户"
+          onClose={() => setCreating(null)}
+          footer={<><button className="btn" onClick={() => setCreating(null)}>取消</button><button className="btn btn-primary" disabled={busy} onClick={create}>创建</button></>}
+        >
+          <div className="stack">
+            <div className="field">
+              <label>备注（姓名 / 微信号）</label>
+              <input
+                className="input"
+                value={creating.remark}
+                onChange={(e) => setCreating({ ...creating, remark: e.target.value })}
+                placeholder="方便认出这是谁的微信"
+                autoFocus
+              />
+            </div>
+            <div className="field">
+              <label>绑定账号（可留空）</label>
+              <select className="select" value={creating.userId} onChange={(e) => setCreating({ ...creating, userId: e.target.value })}>
+                <option value="">暂不绑定</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.username}{a.person ? `（${a.person.name}）` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="muted small">把绑定码告诉本人，首次微信登录输入即可。</div>
+          </div>
+        </Modal>
+      )}
+
+      {binding && (
+        <Modal
+          title={`绑定账号：${binding.remark || binding.bind_code}`}
+          onClose={() => setBinding(null)}
+          footer={
+            <>
+              {binding.bound && <button className="btn btn-danger" onClick={() => { setBinding(null); unbind(binding); }}>解除绑定</button>}
+              <span className="spacer" />
+              <button className="btn" onClick={() => setBinding(null)}>取消</button>
+              <button className="btn btn-primary" disabled={!bindUserId} onClick={saveBind}>保存</button>
+            </>
+          }
+        >
+          <div className="stack">
+            <div className="field">
+              <label>家族账号</label>
+              <select className="select" value={bindUserId} onChange={(e) => setBindUserId(e.target.value)} autoFocus>
+                <option value="">请选择账号</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.username}{a.person ? `（${a.person.name}）` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="muted small">
+              绑定码 <code>{binding.bind_code}</code> 不变；本人点「重新检查绑定」即可进入。
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {secret && (
+        <Modal title="微信绑定码" size="sm" onClose={() => setSecret(null)} footer={<button className="btn btn-primary" onClick={() => setSecret(null)}>我已记下</button>}>
+          <div className="stack">
+            <div>{secret.remark || "新微信用户"} 的绑定码：</div>
+            <code style={{ fontSize: 24, letterSpacing: "0.2em", padding: "8px 12px", background: "var(--surface-2)", borderRadius: 8, userSelect: "all" }}>{secret.bind_code}</code>
+            <div className="muted small">
+              {secret.bound ? "把绑定码告诉本人，首次微信登录输入即可。" : "绑定后把绑定码告诉本人。"}
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
   );
 }
 
@@ -718,7 +1073,7 @@ function AdminRules() {
 
 /* ---------------- 审计日志 ---------------- */
 const ACTION_LABEL: Record<string, string> = { create: "新增", update: "修改", delete: "删除", login: "登录", lock: "锁定", import: "导入", export: "导出" };
-const OBJ_LABEL: Record<string, string> = { person: "人物", relationship: "关系", user: "账号", relation_type: "关系类型", kinship_rule: "称谓规则", settings: "设置", system: "系统" };
+const OBJ_LABEL: Record<string, string> = { person: "人物", relationship: "关系", user: "账号", wechat_user: "微信用户", relation_type: "关系类型", kinship_rule: "称谓规则", settings: "设置", system: "系统" };
 
 function AdminAudit() {
   const [objectType, setObjectType] = useState("");
@@ -839,28 +1194,16 @@ function ImportResultView({ r }: { r: ImportResult }) {
 function AdminData() {
   const toast = useToast();
   const confirm = useConfirm();
-  const jsonRef = useRef<HTMLInputElement>(null);
   const backupRef = useRef<HTMLInputElement>(null);
   const personCsvRef = useRef<HTMLInputElement>(null);
   const relCsvRef = useRef<HTMLInputElement>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
-  const [jsonResult, setJsonResult] = useState("");
   const [backupResult, setBackupResult] = useState("");
   const [busy, setBusy] = useState(false);
   const download = (url: string) => {
     const a = document.createElement("a");
     a.href = url;
     a.click();
-  };
-  const importJson = async (f?: File) => {
-    if (!f) return;
-    try {
-      const r = await upload<{ persons: number; relationships: number }>("/api/admin/import", f);
-      setJsonResult(`已导入 ${r.persons} 位人物、${r.relationships} 条关系`);
-      toast("success", "导入完成");
-    } catch (e) {
-      toast("error", (e as Error).message);
-    }
   };
   const restoreFull = async (f?: File) => {
     if (!f) return;
@@ -948,15 +1291,9 @@ function AdminData() {
       </div>
       <div className="card card-body stack">
         <h2>批量导入（CSV）</h2>
-        <div className="muted small">
-          用 Excel 或 WPS 按模板填写后“另存为 CSV（UTF-8）”。<strong>先导入人物，再导入关系</strong>
-          （关系表用姓名指代人物，同名的写成“姓名#出生年”）。文件中任何一行有错都不会导入，系统会列出出错的行号和原因；同一份关系表重复导入不会产生重复。
-          兄弟姐妹由共同父母自动推导，一般不用单独填写。
-        </div>
         <div className="row wrap" style={{ alignItems: "stretch" }}>
           <div className="card card-body stack" style={{ flex: "1 1 260px", gap: 8 }}>
             <strong>第 1 步：人物</strong>
-            <div className="muted small">姓名、性别、出生 / 去世日期（支持农历、闰月、时辰）、字辈、排行、籍贯、联系方式、简介等。</div>
             <div className="row wrap">
               <button className="btn btn-primary" disabled={busy} onClick={() => personCsvRef.current?.click()}>
                 <Upload size={16} /> 导入人物 CSV
@@ -968,7 +1305,6 @@ function AdminData() {
           </div>
           <div className="card card-body stack" style={{ flex: "1 1 260px", gap: 8 }}>
             <strong>第 2 步：关系</strong>
-            <div className="muted small">每行“人物A 是 人物B 的 [关系]”，如 父亲、母亲、儿子、妻子、配偶；离异的婚姻在“状态”填“离异”。</div>
             <div className="row wrap">
               <button className="btn btn-primary" disabled={busy} onClick={() => relCsvRef.current?.click()}>
                 <Upload size={16} /> 导入关系 CSV
@@ -983,16 +1319,6 @@ function AdminData() {
         {result && <ImportResultView r={result} />}
         <input ref={personCsvRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => { importCsv("persons", e.target.files?.[0]); e.target.value = ""; }} />
         <input ref={relCsvRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => { importCsv("relationships", e.target.files?.[0]); e.target.value = ""; }} />
-      </div>
-      <div className="card card-body stack">
-        <h2>人物与关系 JSON 追加导入（旧方式）</h2>
-        <div className="muted small">只包含人物、关系与关系类型；导入为追加方式（重新编号，不覆盖现有数据）。完整备份恢复请使用上方“完整备份与恢复”。</div>
-        <div className="row wrap">
-          <button className="btn" onClick={() => download("/api/admin/export")}><Download size={16} /> 导出 JSON</button>
-          <button className="btn" onClick={() => jsonRef.current?.click()}><Upload size={16} /> 导入 JSON</button>
-        </div>
-        <input ref={jsonRef} type="file" accept="application/json,.json" hidden onChange={(e) => { importJson(e.target.files?.[0]); e.target.value = ""; }} />
-        {jsonResult && <div className="alert info small">{jsonResult}</div>}
       </div>
     </div>
   );
@@ -1055,9 +1381,6 @@ function AdminSettings() {
       <fieldset>
         <legend>备案信息（显示在页面底部与登录页）</legend>
         <div className="stack">
-          <div className="muted small">
-            填写 ICP 备案号后，网页底部与登录页会显示备案信息；链接默认指向工信部备案系统，可改成你的备案详情页。
-          </div>
           <div className="field">
             <label>备案号</label>
             <input
@@ -1083,9 +1406,6 @@ function AdminSettings() {
       <fieldset>
         <legend>登录页测试账号</legend>
         <div className="stack">
-          <div className="alert warning small">
-            开启后，<b>用户名与密码会公开显示在登录页</b>，任何访问者都能看到。请只填专供验收/演示的低权限账号，不要填真实成员账号。
-          </div>
           <label className="checkbox">
             <input
               type="checkbox"
@@ -1145,10 +1465,6 @@ function AdminSettings() {
       <fieldset>
         <legend>地理编码（后端，地图坐标）</legend>
         <div className="stack">
-          <div className="muted small">
-            这里是高德 <strong>Web 服务</strong>类型的 Key，只保存在后端，用于把人物地址转成经纬度，
-            不会下发到浏览器。与上面的 JS API Key 不是同一个。
-          </div>
           <div className="field">
             <label>Web 服务 Key</label>
             <input
@@ -1163,9 +1479,6 @@ function AdminSettings() {
             <button className="btn btn-sm" type="button" onClick={fillCoords} disabled={geoBusy}>
               {geoBusy ? "补全中…" : "补全缺失坐标"}
             </button>
-            <span className="muted small" style={{ marginLeft: 10 }}>
-              批量处理历史人物地址；只补没有坐标的地址，已有的不重复请求。
-            </span>
           </div>
         </div>
       </fieldset>
@@ -1173,10 +1486,6 @@ function AdminSettings() {
       <fieldset>
         <legend>微信登录（OpenID）</legend>
         <div className="stack">
-          <div className="muted small">
-            个人主体小程序也可以使用：用户首次用微信登录时绑定已有家族账号，之后可直接微信一键登录。
-            AppSecret 只保存在后端，不会下发小程序。
-          </div>
           <div className="field">
             <label>小程序 AppID</label>
             <input

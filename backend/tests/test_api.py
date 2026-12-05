@@ -365,30 +365,187 @@ def test_wechat_login_bind_and_reuse(admin, monkeypatch):
     password = "Wechat12345"
     created = admin.post("/api/admin/users", json={"username": username, "password": password, "role": "member"})
     assert created.status_code == 201, created.text
+    uid = created.json()["id"]
 
-    openid = "openid-test-001"
     monkeypatch.setattr(
         auth,
         "exchange_code",
-        lambda code, appid, secret: ({"openid": openid, "unionid": "unionid-test-001"}, ""),
+        lambda code, appid, secret: (
+            {"openid": "openid-test-001", "unionid": "unionid-test-001"},
+            "",
+        ),
     )
     client = make_client()
     first = client.post("/api/auth/wechat/login", json={"code": "first-code"})
     assert first.status_code == 200, first.text
-    assert first.json()["bound"] is False
-    bind_token = first.json()["bind_token"]
+    data = first.json()
+    assert data["bound"] is False
+    assert data["bind_code"]
+    assert "管理员" in data["message"]
+    assert "bind_token" not in data
 
-    bound = client.post(
-        "/api/auth/wechat/bind",
-        json={"bind_token": bind_token, "username": username, "password": password},
-    )
+    # 管理员在网页端看到这条待绑定微信，并把它绑定到家族账号
+    rows = admin.get("/api/admin/wechat-users").json()
+    row = next(r for r in rows if r["bind_code"] == data["bind_code"])
+    assert row["bound"] is False and row["has_openid"] is True
+    bound = admin.put(f"/api/admin/wechat-users/{row['id']}", json={"user_id": uid})
     assert bound.status_code == 200, bound.text
-    assert bound.json()["wechat_bound"] is True
-    assert bound.json()["token"]
+    assert bound.json()["username"] == username
 
     again = client.post("/api/auth/wechat/login", json={"code": "second-code"})
     assert again.status_code == 200, again.text
     assert again.json()["bound"] is True
     assert again.json()["username"] == username
+    assert again.json()["wechat_bound"] is True
     assert again.json()["token"]
+    # 微信会话不受“首次登录必须改密”限制
+    assert client.get("/api/graph/stats").status_code == 200
+
+    # 管理员解绑后，已签发的微信会话立即失效
+    assert admin.put(f"/api/admin/wechat-users/{row['id']}", json={"unbind": True}).status_code == 200
+    assert client.get("/api/graph/stats").status_code == 401
+
+
+def test_wechat_prebind_code_and_multiple_wechats(admin, monkeypatch):
+    from app.routers import auth
+
+    username = "wxprebind"
+    created = admin.post(
+        "/api/admin/users", json={"username": username, "password": "Wechat12345", "role": "member"}
+    )
+    assert created.status_code == 201, created.text
+    uid = created.json()["id"]
+
+    # 管理员先建微信用户并绑定账号，把绑定码告诉本人
+    pre = admin.post(
+        "/api/admin/wechat-users",
+        json={"remark": "张三（微信号 zhangsan）", "user_id": uid},
+    )
+    assert pre.status_code == 201, pre.text
+    code = pre.json()["bind_code"]
+    assert pre.json()["bound"] is True
+
+    monkeypatch.setattr(
+        auth,
+        "exchange_code",
+        lambda login_code, appid, secret: (
+            {"openid": "openid-" + login_code, "unionid": "unionid-" + login_code},
+            "",
+        ),
+    )
+    client = make_client()
+    # 用户第一次微信登录：先生成一条待绑定记录
+    first = client.post("/api/auth/wechat/login", json={"code": "wx1"})
+    assert first.json()["bound"] is False
+    # 输入管理员给的绑定码，认领后直接登录
+    claimed = client.post("/api/auth/wechat/claim", json={"code": "wx1", "bind_code": code.lower()})
+    assert claimed.status_code == 200, claimed.text
+    assert claimed.json()["bound"] is True
+    assert claimed.json()["username"] == username
+
+    # 多个微信可以绑定同一个家族账号
+    pre2 = admin.post("/api/admin/wechat-users", json={"remark": "张三的另一台手机", "user_id": uid})
+    assert pre2.status_code == 201, pre2.text
+    client2 = make_client()
+    claimed2 = client2.post(
+        "/api/auth/wechat/claim", json={"code": "wx2", "bind_code": pre2.json()["bind_code"]}
+    )
+    assert claimed2.status_code == 200, claimed2.text
+    assert claimed2.json()["username"] == username
+    same = [r for r in admin.get("/api/admin/wechat-users").json() if r["username"] == username]
+    assert len(same) == 2
+
+    # 无效绑定码给出可读提示
+    bad = make_client().post("/api/auth/wechat/claim", json={"code": "wx3", "bind_code": "ZZZZZZ"})
+    assert bad.status_code == 400
+
+
+def test_person_age_calculation():
+    from datetime import datetime, timedelta, timezone
+
+    from app.models import Person
+    from app.services import age_text, person_age
+
+    deceased = Person(birth_date="1900-01-01", death_date="1980-12-31", is_living=False)
+    assert person_age(deceased) == 80
+    assert age_text(deceased) == "享年 80"
+
+    today = datetime.now(timezone(timedelta(hours=8))).date()
+    living = Person(birth_date="2000-01-01", is_living=True)
+    assert person_age(living) == today.year - 2000
+    assert age_text(living) == f"{today.year - 2000} 岁"
+
+    year_only = Person(birth_date="1950", death_date="2000", is_living=False)
+    assert person_age(year_only) == 50
+
+    assert person_age(Person(is_living=True)) is None
+    assert person_age(Person(birth_date="1950", is_living=False)) is None
+
+
+def _scope_user(admin, username, person_id=None, password="Perm12345"):
+    payload = {"username": username, "password": password}
+    if person_id:
+        payload["person_id"] = person_id
+    r = admin.post("/api/admin/users", json=payload)
+    assert r.status_code == 201, r.text
+    c = make_client()
+    login(c, username, password)
+    if r.json()["must_change_password"]:
+        assert c.post("/api/auth/change-password",
+                      json={"old_password": password, "new_password": "Perm12345x"}).status_code == 200
+        login(c, username, "Perm12345x")
+    return c, r.json()["id"]
+
+
+def test_account_person_visibility(admin, family):
+    p = family["p"]
+
+    # 未绑定人物：任何人物与关系都不可见
+    nobody, _ = _scope_user(admin, "perm_unbound")
+    me = nobody.get("/api/auth/me").json()
+    assert me["person"] is None and me["person_bound"] is False
+    assert nobody.get("/api/persons").json()["total"] == 0
+    assert nobody.get(f"/api/persons/{p['me']}").status_code == 403
+    assert nobody.get("/api/relationships").json()["total"] == 0
+    assert nobody.get("/api/graph/stats").json()["persons"] == 0
+    assert nobody.get("/api/map/persons").json()["items"] == []
+    assert nobody.get("/api/timeline").json()["events"] == []
+    assert nobody.get("/api/notifications/birthdays").json()["items"] == []
+
+    # 默认全部可见
+    default, _ = _scope_user(admin, "perm_all", p["aunt"])
+    assert default.get("/api/persons?size=5000").json()["total"] >= 8
+
+    # 白名单：只列出的人物可见（本人绑定人物不在名单中也不可见）
+    white, white_uid = _scope_user(admin, "perm_white", p["dad"])
+    assert admin.put(f"/api/admin/users/{white_uid}", json={
+        "person_scope": "whitelist", "person_access_ids": [p["me"]],
+    }).status_code == 200
+    ids = {x["id"] for x in white.get("/api/persons?size=5000").json()["items"]}
+    assert ids == {p["me"]}
+    assert white.get(f"/api/persons/{p['me']}").status_code == 200
+    assert white.get(f"/api/persons/{p['dad']}").status_code == 403
+    assert {n["id"] for n in white.get(f"/api/graph/network?center={p['me']}").json()["nodes"]} == {p["me"]}
+    assert white.get("/api/auth/me").json()["person"] is None
+    assert white.get("/api/auth/me").json()["person_bound"] is True
+
+    # 黑名单：除名单外全部可见
+    black, black_uid = _scope_user(admin, "perm_black", p["mom"])
+    assert admin.put(f"/api/admin/users/{black_uid}", json={
+        "person_scope": "blacklist", "person_access_ids": [p["dad"]],
+    }).status_code == 200
+    ids = {x["id"] for x in black.get("/api/persons?size=5000").json()["items"]}
+    assert p["dad"] not in ids and p["mom"] in ids and p["me"] in ids
+    assert black.get(f"/api/persons/{p['dad']}").status_code == 403
+    assert black.get(f"/api/persons/{p['mom']}").status_code == 200
+    assert black.get("/api/auth/me").json()["person_id"] == p["mom"]
+
+    # 全部不可见
+    none, none_uid = _scope_user(admin, "perm_none", p["cousin"])
+    assert admin.put(f"/api/admin/users/{none_uid}", json={"person_scope": "none"}).status_code == 200
+    assert none.get("/api/persons").json()["total"] == 0
+    assert none.get(f"/api/persons/{p['cousin']}").status_code == 403
+    assert none.get("/api/auth/me").json()["person"] is None
+    assert none.get("/api/auth/me").json()["person_bound"] is True
+    assert none.get("/api/graph/stats").json()["persons"] == 0
 

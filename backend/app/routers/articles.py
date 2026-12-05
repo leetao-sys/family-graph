@@ -11,6 +11,7 @@ from ..db import get_db
 from ..deps import admin_user, current_user
 from ..models import Article, Person, User
 from ..schemas import ArticleImportIn, ArticleIn
+from ..services import visible_person_ids
 
 router = APIRouter(prefix="/api", tags=["文章"])
 
@@ -32,16 +33,24 @@ def _excerpt(a: Article, n: int = 120) -> str:
     return text[:n] + ("…" if len(text) > n else "")
 
 
-def _authors(db: Session, ids) -> dict[int, dict]:
+def _authors(db: Session, ids, user: User | None = None, visible: set[int] | None = None) -> dict[int, dict]:
     ids = {i for i in ids if i}
     if not ids:
         return {}
     rows = db.execute(
-        select(User.id, User.username, Person.surname, Person.given_name)
+        select(User.id, User.username, User.person_id, Person.surname, Person.given_name)
         .outerjoin(Person, Person.id == User.person_id)
         .where(User.id.in_(ids))
     ).all()
-    return {r.id: {"id": r.id, "name": f"{r.surname or ''}{r.given_name or ''}" or r.username} for r in rows}
+    out = {}
+    for r in rows:
+        hidden = (
+            user is not None and user.role != "admin" and visible is not None
+            and r.person_id is not None and r.person_id not in visible
+        )
+        name = "家族成员" if hidden else (f"{r.surname or ''}{r.given_name or ''}" or r.username)
+        out[r.id] = {"id": r.id, "name": name}
+    return out
 
 
 def _out(a: Article, user: User, authors: dict, full: bool) -> dict:
@@ -92,7 +101,7 @@ def list_articles(
         stmt = stmt.where(Article.author_id == user.id)
     total = db.scalar(select(func.count()).select_from(stmt.subquery()))
     rows = db.scalars(stmt.order_by(Article.updated_at.desc(), Article.id.desc()).offset((page - 1) * size).limit(size)).all()
-    authors = _authors(db, (a.author_id for a in rows))
+    authors = _authors(db, (a.author_id for a in rows), user, visible_person_ids(db, user))
     return {"total": total, "items": [_out(a, user, authors, full=False) for a in rows]}
 
 
@@ -144,7 +153,7 @@ def import_articles(body: ArticleImportIn, user: User = Depends(admin_user), db:
 @router.get("/articles/{aid}")
 def get_article(aid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     a = _load(db, aid)
-    return _out(a, user, _authors(db, [a.author_id]), full=True)
+    return _out(a, user, _authors(db, [a.author_id], user, visible_person_ids(db, user)), full=True)
 
 
 @router.post("/articles", status_code=201)
@@ -154,7 +163,7 @@ def create_article(body: ArticleIn, user: User = Depends(current_user), db: Sess
     db.flush()
     audit.record(db, user, "create", "article", a.id, f"发表文章《{a.title}》")
     db.commit()
-    return _out(a, user, _authors(db, [a.author_id]), full=True)
+    return _out(a, user, _authors(db, [a.author_id], user, visible_person_ids(db, user)), full=True)
 
 
 @router.put("/articles/{aid}")
@@ -166,7 +175,7 @@ def update_article(aid: int, body: ArticleIn, user: User = Depends(current_user)
     audit.record(db, user, "update", "article", a.id, f"修改文章《{a.title}》", before,
                  {"title": a.title, "summary": a.summary, "format": a.format})
     db.commit()
-    return _out(a, user, _authors(db, [a.author_id]), full=True)
+    return _out(a, user, _authors(db, [a.author_id], user, visible_person_ids(db, user)), full=True)
 
 
 @router.delete("/articles/{aid}")

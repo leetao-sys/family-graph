@@ -95,6 +95,10 @@ function isDeceased(p) {
   return p && p.is_living === false;
 }
 
+function ageText(p) {
+  return (p && p.age_text) || "";
+}
+
 function avatarOf(p) {
   if (!p) return DEFAULT_AVATAR.unknown;
   if (p.avatar) return mediaUrl(p.avatar);
@@ -136,6 +140,7 @@ module.exports = {
   lifeText,
   generationText,
   isDeceased,
+  ageText,
   avatarOf,
   avatarLargeOf,
   genderClass,

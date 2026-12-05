@@ -49,24 +49,12 @@ export default function Login() {
           <Logo size={64} />
           <div>
             <div className="login-art-kicker">FAMILY ATLAS · 纸谱</div>
-            <div style={{ fontFamily: "var(--font-serif)", fontSize: 13, letterSpacing: ".2em", marginTop: 3 }}>
-              一纸谱系 · 千年血脉
-            </div>
           </div>
         </div>
 
         <div className="login-art-body">
           <div className="login-vertical-title">{(siteName || "家族关系图谱").slice(0, 6)}</div>
           <div className="login-poem">
-            <div className="line">木有本，水有源；</div>
-            <div className="line">人有祖，族有谱。</div>
-            <div className="note">
-              以人物为中心，循着墨线展开亲缘。
-              <br />
-              拖动画布，去往更远的分支；
-              <br />
-              每一次停驻，都是一次认祖归宗。
-            </div>
             <div className="login-stat">
               <div>
                 <b>一</b>
@@ -91,11 +79,6 @@ export default function Login() {
         <div className="login-card">
           <div className="kicker">族内登录</div>
           <h1>入谱</h1>
-          <p className="lead">
-            家族内部使用，请使用管理员分配的账号登录。
-            <br />
-            本谱数据仅对族内成员开放。
-          </p>
           <form className="login-form" onSubmit={submit} noValidate>
             <div className="field">
               <label htmlFor="username">用户名</label>
@@ -160,8 +143,7 @@ export default function Login() {
           )}
 
           <div className="login-meta">
-            <span>家族内部系统</span>
-            <span>v1.0 · 纸谱</span>
+            <span>v2.0.1 · 纸谱</span>
           </div>
           {settings.icp_number && (
             <div className="login-icp">

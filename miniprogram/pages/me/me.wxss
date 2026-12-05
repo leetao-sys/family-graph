@@ -201,14 +201,6 @@
   color: #c0b198;
 }
 
-.me-logout {
-  margin-top: 44rpx;
-  color: #a53a29;
-  border-color: rgba(165, 58, 41, 0.35);
-  background: rgba(255, 252, 244, 0.7);
-  letter-spacing: 0.2em;
-}
-
 .me-foot {
   display: flex;
   justify-content: center;

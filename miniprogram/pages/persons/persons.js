@@ -71,7 +71,7 @@ Page({
           return Object.assign({}, p, {
             initial: (p.name || "谱").slice(0, 1),
             avatar_url: format.avatarOf(p),
-            years_text: format.years(p),
+            years_text: [format.years(p), format.ageText(p)].filter(Boolean).join(" · "),
             gen_text: format.generationText(p),
           });
         });

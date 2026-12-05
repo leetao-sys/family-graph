@@ -106,7 +106,7 @@ class KinGraph:
                 yield q, self._gender_token(q, "h", "w", "sp")
 
     # —— 路径搜索 ——
-    def bfs_tree(self, start: int, max_depth: int = MAX_STEPS, banned_nodes=(), banned_edges=()):
+    def bfs_tree(self, start: int, max_depth: int = MAX_STEPS, banned_nodes=(), banned_edges=(), allowed=None):
         prev: dict[int, tuple[int, str] | None] = {start: None}
         depth = {start: 0}
         q = deque([start])
@@ -116,6 +116,8 @@ class KinGraph:
                 continue
             for v, tok in self.neighbors(u):
                 if v in prev or v in banned_nodes or (u, v) in banned_edges:
+                    continue
+                if allowed is not None and v not in allowed:
                     continue
                 prev[v] = (u, tok)
                 depth[v] = depth[u] + 1
@@ -135,12 +137,12 @@ class KinGraph:
             cur = u
         return list(reversed(nodes)), list(reversed(tokens))
 
-    def shortest_path(self, a: int, b: int, max_depth: int = MAX_STEPS, banned_nodes=(), banned_edges=()):
-        return self.path_from_tree(self.bfs_tree(a, max_depth, banned_nodes, banned_edges), b)
+    def shortest_path(self, a: int, b: int, max_depth: int = MAX_STEPS, banned_nodes=(), banned_edges=(), allowed=None):
+        return self.path_from_tree(self.bfs_tree(a, max_depth, banned_nodes, banned_edges, allowed), b)
 
-    def k_shortest_paths(self, a: int, b: int, k: int = 3, slack: int = 2):
+    def k_shortest_paths(self, a: int, b: int, k: int = 3, slack: int = 2, allowed=None):
         """Yen 算法：返回最多 k 条无环路径，长度不超过最短路径 + slack。"""
-        first = self.shortest_path(a, b)
+        first = self.shortest_path(a, b, allowed=allowed)
         if not first:
             return []
         limit = len(first[1]) + slack
@@ -154,7 +156,8 @@ class KinGraph:
                     (n[i], n[i + 1]) for n, _ in found if len(n) > i + 1 and n[: i + 1] == root_nodes
                 }
                 spur_path = self.shortest_path(
-                    spur, b, limit - i, banned_nodes=set(root_nodes[:-1]), banned_edges=banned_edges
+                    spur, b, limit - i, banned_nodes=set(root_nodes[:-1]), banned_edges=banned_edges,
+                    allowed=allowed,
                 )
                 if spur_path:
                     cand = (root_nodes[:-1] + spur_path[0], root_tokens + spur_path[1])
@@ -215,11 +218,11 @@ class KinGraph:
             steps.append({"id": n, "name": self.persons[n].name, "token": t, "label": TOKEN_NAMES.get(t, t)})
         return steps
 
-    def kinship(self, a: int, b: int, rules: dict[str, str], k: int = 3) -> dict:
+    def kinship(self, a: int, b: int, rules: dict[str, str], k: int = 3, allowed=None) -> dict:
         """计算 B 是 A 的什么（A 称呼 B 为 …），附推导路径与其他可能路径。"""
         if a == b:
             return {"term": "本人", "paths": [], "found": True}
-        paths = self.k_shortest_paths(a, b, k=k)
+        paths = self.k_shortest_paths(a, b, k=k, allowed=allowed)
         if not paths:
             return {"term": None, "paths": [], "found": False, "reason": "暂无亲属关系或关系过远"}
         results = []
@@ -238,9 +241,9 @@ class KinGraph:
             )
         return {"term": results[0]["term"], "paths": results, "found": True}
 
-    def terms_from(self, center: int, targets, rules: dict[str, str], max_depth: int = 6) -> dict[int, str]:
+    def terms_from(self, center: int, targets, rules: dict[str, str], max_depth: int = 6, allowed=None) -> dict[int, str]:
         """一次 BFS 计算中心人物对多个人物的称谓（用于关系图节点标签）。"""
-        prev = self.bfs_tree(center, max_depth)
+        prev = self.bfs_tree(center, max_depth, allowed=allowed)
         out = {}
         for t in targets:
             if t == center or t not in prev:

@@ -11,99 +11,41 @@
     <button
       class="wechat-btn"
       loading="{{wechatLoading}}"
-      disabled="{{wechatLoading}}"
+      disabled="{{wechatLoading || claiming}}"
       bindtap="wechatLogin"
     >
       <text class="wechat-mark">微</text>
-      <text>{{wechatLoading ? '正在唤起微信…' : '微信一键登录'}}</text>
-    </button>
-    <view class="wechat-note">仅用于账号绑定，不获取微信头像和昵称</view>
-    <view class="login-divider"><text>或使用家族账号</text></view>
-
-    <view class="field">
-      <text class="field-label">账号</text>
-      <input
-        class="field-input"
-        value="{{username}}"
-        placeholder="家族账号"
-        placeholder-class="field-placeholder"
-        maxlength="64"
-        bindinput="onUsername"
-        confirm-type="next"
-      />
-    </view>
-    <view class="field">
-      <text class="field-label">密码</text>
-      <input
-        class="field-input"
-        password
-        value="{{password}}"
-        placeholder="登录密码"
-        placeholder-class="field-placeholder"
-        maxlength="128"
-        confirm-type="done"
-        bindinput="onPassword"
-        bindconfirm="submit"
-      />
-    </view>
-
-    <button class="btn btn-primary btn-block login-btn" loading="{{loading}}" disabled="{{loading}}" bindtap="submit">
-      {{loading ? '登 录 中' : '登 录'}}
+      <text>{{wechatLoading ? '正在唤起微信…' : (unbound ? '重新检查绑定' : '微信一键登录')}}</text>
     </button>
 
-    <view wx:if="{{testAccount}}" class="login-test">
-      <view class="login-test-head">
-        <text class="login-test-title">测试账号</text>
-        <text class="login-test-fill" bindtap="fillTestAccount">填入</text>
-      </view>
-      <view class="login-test-rows">
-        <view><text>账号</text><text class="login-test-code">{{testAccount.username}}</text></view>
-        <view><text>密码</text><text class="login-test-code">{{testAccount.password || '（未设置）'}}</text></view>
-      </view>
-      <view wx:if="{{testAccount.note}}" class="login-test-note">{{testAccount.note}}</view>
-    </view>
+    <view wx:if="{{!unbound}}" class="login-hint">首次使用请联系管理员绑定账号</view>
 
-    <view class="login-hint">账号由家族管理员分配，忘记密码请联系管理员重置</view>
-  </view>
+    <view wx:if="{{unbound}}" class="unbound">
+      <view class="unbound-title">微信尚未绑定账号</view>
 
-  <view wx:if="{{bindVisible}}" class="bind-mask">
-    <view class="bind-card">
-      <view class="bind-title">首次微信登录</view>
-      <view class="bind-desc">请用已有的家族账号绑定一次，之后就可以直接微信一键登录。</view>
-      <view class="field">
-        <text class="field-label">家族账号</text>
-        <input
-          class="field-input"
-          value="{{bindUsername}}"
-          placeholder="输入账号"
-          placeholder-class="field-placeholder"
-          maxlength="64"
-          bindinput="onBindUsername"
-        />
+      <view class="unbound-code" bindtap="copyCode">
+        <view class="unbound-code-main">
+          <text class="unbound-code-label">绑定码</text>
+          <text class="unbound-code-value">{{bindCode}}</text>
+        </view>
+        <text class="unbound-code-copy">复制</text>
       </view>
-      <view class="field">
-        <text class="field-label">密码</text>
+
+      <view class="unbound-tip">请将绑定码告知管理员</view>
+
+      <view class="unbound-claim">
         <input
-          class="field-input"
-          password
-          value="{{bindPassword}}"
-          placeholder="输入密码"
+          class="field-input unbound-input"
+          value="{{codeInput}}"
+          maxlength="16"
+          placeholder="输入管理员给的绑定码"
           placeholder-class="field-placeholder"
-          maxlength="128"
           confirm-type="done"
-          bindinput="onBindPassword"
-          bindconfirm="submitBind"
+          bindinput="onCodeInput"
+          bindconfirm="claim"
         />
+        <view class="unbound-claim-btn" bindtap="claim">{{claiming ? '绑定中' : '绑定'}}</view>
       </view>
-      <button
-        class="btn btn-primary btn-block bind-submit"
-        loading="{{bindLoading}}"
-        disabled="{{bindLoading}}"
-        bindtap="submitBind"
-      >
-        {{bindLoading ? '绑定中…' : '绑定并登录'}}
-      </button>
-      <view class="bind-cancel" bindtap="cancelBind">取消</view>
     </view>
   </view>
 

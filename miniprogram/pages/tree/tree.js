@@ -7,6 +7,13 @@ const CARD_W = layoutUtil.CARD_W;
 const CARD_H = layoutUtil.CARD_H;
 const PAD = 56;
 const SCALES = [0.5, 0.62, 0.75, 0.85, 1, 1.15, 1.3];
+const GEN_DIGITS = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
+
+function cnNumber(n) {
+  if (n < 10) return GEN_DIGITS[n];
+  if (n < 20) return "十" + (n % 10 ? GEN_DIGITS[n % 10] : "");
+  return GEN_DIGITS[Math.floor(n / 10)] + "十" + (n % 10 ? GEN_DIGITS[n % 10] : "");
+}
 
 const app = getApp();
 
@@ -18,6 +25,7 @@ Page({
     rootName: "",
     mode: "hourglass",
     gen: 3,
+    genBase: 2,
     genLabels: ["上下二代", "上下三代", "上下四代", "上下五代"],
     genIndex: 1,
     cards: [],
@@ -91,7 +99,13 @@ Page({
   load(resetView) {
     const root = this.data.rootId || this.meId;
     if (!root) {
-      this.setData({ loading: false, error: "账号还没有绑定人物，无法展示族谱", cards: [], segments: [] });
+      const user = session.getUser();
+      this.setData({
+        loading: false,
+        error: user && user.person_bound ? "无可见人物，无法展示族谱" : "账号还没有绑定人物，无法展示族谱",
+        cards: [],
+        segments: [],
+      });
       this.loaded = true;
       return;
     }
@@ -106,10 +120,49 @@ Page({
         if (seq !== self._seq) return; // 已有更新的请求，丢弃旧响应
         self.treeData = data;
         const collapsed = self.initialCollapsed(data);
-        self.setData({ collapsed: collapsed, loading: false, rootId: data.root, mode: mode, gen: gen }, function () {
-          self.relayout();
-          if (resetView) self.centerOnRoot();
+        const rootPerson = data.persons[data.root];
+        const rootGen = rootPerson && typeof rootPerson.generation === "number" ? rootPerson.generation : null;
+        const genBase = rootGen === 1 ? 1 : 2;
+        const genLabels = self.buildGenOptions(rootGen);
+        const genIndex = genLabels.findIndex(function (_, i) {
+          return i + genBase === gen;
         });
+        if (genIndex < 0) {
+          // 谱心比当前代数更浅（或更深）时，自动收拢到可选范围，避免选出已经越过始祖的代数
+          const maxGen = genBase + genLabels.length - 1;
+          const nextGen = Math.min(Math.max(genBase, gen), maxGen);
+          const nextIndex = genLabels.findIndex(function (_, i) {
+            return i + genBase === nextGen;
+          });
+          self.setData(
+            {
+              genBase: genBase,
+              genLabels: genLabels,
+              genIndex: nextIndex < 0 ? genLabels.length - 1 : nextIndex,
+              gen: nextGen,
+            },
+            function () {
+              self.load(resetView);
+            }
+          );
+          return;
+        }
+        self.setData(
+          {
+            collapsed: collapsed,
+            loading: false,
+            rootId: data.root,
+            mode: mode,
+            gen: gen,
+            genBase: genBase,
+            genLabels: genLabels,
+            genIndex: genIndex,
+          },
+          function () {
+            self.relayout();
+            if (resetView) self.centerOnRoot();
+          }
+        );
       })
       .catch((err) => {
         if (seq !== self._seq) return;
@@ -137,6 +190,18 @@ Page({
     return [];
   },
 
+  /** 代数选项：最多到始祖那一代（谱心的世代号就是到始祖的代数） */
+  buildGenOptions(rootGen) {
+    const base = rootGen === 1 ? 1 : 2;
+    const hasAncestor = typeof rootGen === "number" && rootGen >= base;
+    const max = hasAncestor ? rootGen : 5;
+    const labels = [];
+    for (let n = base; n <= max; n++) {
+      labels.push(hasAncestor && n === rootGen ? "始祖那一代" : "上下" + cnNumber(n) + "代");
+    }
+    return labels;
+  },
+
   // ---------- 布局 ----------
   relayout() {
     const data = this.treeData;
@@ -157,6 +222,7 @@ Page({
         top: Math.round((card.y + offsetY - CARD_H / 2) * 10) / 10,
         name: person.name || "佚名",
         years: format.years(person),
+        ageText: format.ageText(person),
         genName: person.generation_name || "",
         avatar: format.avatarOf(person),
         genderClass: format.genderClass(person),
@@ -302,7 +368,8 @@ Page({
 
   useMe() {
     if (!this.meId) {
-      wx.showToast({ title: "账号未绑定人物", icon: "none" });
+      const user = session.getUser();
+      wx.showToast({ title: user && user.person_bound ? "无可见人物" : "账号未绑定人物", icon: "none" });
       return;
     }
     this.changeRoot(this.meId, true);
@@ -320,7 +387,7 @@ Page({
   onGenChange(e) {
     const index = Number(e.detail.value);
     const self = this;
-    this.setData({ genIndex: index, gen: index + 2, loading: true }, function () {
+    this.setData({ genIndex: index, gen: index + this.data.genBase, loading: true }, function () {
       self.load(true);
     });
   },

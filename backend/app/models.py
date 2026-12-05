@@ -118,12 +118,13 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(64), unique=True)
     password_hash: Mapped[str] = mapped_column(String(256))
-    wechat_openid: Mapped[str | None] = mapped_column(String(64), unique=True)
-    wechat_unionid: Mapped[str | None] = mapped_column(String(64))
     role: Mapped[str] = mapped_column(String(8), default="member")  # admin / member
     person_id: Mapped[int | None] = mapped_column(
         ForeignKey("persons.id", ondelete="SET NULL"), unique=True
     )
+    # 人物可见范围：all / whitelist / blacklist / none；未绑定人物时一律不可见
+    person_scope: Mapped[str] = mapped_column(String(16), default="all", server_default="all")
+    person_access_ids: Mapped[list | None] = mapped_column(JSON, default=list)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=True)
     # 社会关系（同学、老师等）功能：默认关闭，由管理员为账号单独开通；管理员始终可用
@@ -133,6 +134,30 @@ class User(Base):
     token_version: Mapped[int] = mapped_column(Integer, default=0)  # 改密/重置后使旧会话失效
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class WechatUser(Base):
+    """微信小程序用户（openid）与系统账号的绑定关系。
+
+    一个系统账号可以绑定多个微信（例如家人的微信都归到同一账号），
+    一个微信只能绑定一个系统账号。管理员也可以先建一条没有 openid 的记录
+    （备注姓名 / 微信号），把绑定码告诉本人，本人首次微信登录后输入绑定码认领。
+    """
+
+    __tablename__ = "wechat_users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    openid: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
+    unionid: Mapped[str | None] = mapped_column(String(64))
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    remark: Mapped[str | None] = mapped_column(String(128))  # 管理员备注：姓名 / 微信号 / 手机号
+    bind_code: Mapped[str] = mapped_column(String(16), unique=True, index=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 
 
 class KinshipRule(Base):

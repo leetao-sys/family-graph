@@ -1,7 +1,6 @@
 <view class="page kin-page">
   <view class="kicker">称 谓</view>
   <view class="title kin-title">称呼计算</view>
-  <view class="muted small kin-desc">选定两个人，算出「A 该叫 B 什么」，并给出推导路径。</view>
 
   <view class="pair">
     <view class="pair-side {{a ? '' : 'pair-empty'}}" bindtap="pickA" hover-class="pair-hover">

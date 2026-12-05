@@ -69,7 +69,7 @@
             <image class="tcard-avatar" src="{{item.avatar}}" mode="aspectFill" />
             <view class="tcard-main">
               <view class="tcard-name">{{item.name}}<text wx:if="{{item.deceased}}" class="tcard-gu">故</text></view>
-              <view class="tcard-meta">{{item.years || item.genName}}</view>
+              <view class="tcard-meta">{{item.years || item.genName}}{{item.ageText ? ' · ' + item.ageText : ''}}</view>
             </view>
             <view
               wx:if="{{item.plus}}"

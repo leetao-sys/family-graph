@@ -44,10 +44,23 @@ class WechatLoginIn(BaseModel):
     code: str = Field(min_length=1, max_length=256)
 
 
-class WechatBindIn(BaseModel):
-    bind_token: str = Field(min_length=1, max_length=2048)
-    username: str = Field(min_length=1, max_length=64)
-    password: str = Field(min_length=1, max_length=128)
+class WechatClaimIn(BaseModel):
+    """首次登录认领管理员预先创建的微信用户（或把绑定码换成登录态）。"""
+
+    code: str = Field(min_length=1, max_length=256)
+    bind_code: str = Field(min_length=4, max_length=32)
+
+
+class WechatUserCreateIn(BaseModel):
+    remark: str | None = Field(default=None, max_length=128)
+    user_id: int | None = None
+
+
+class WechatUserUpdateIn(BaseModel):
+    remark: str | None = Field(default=None, max_length=128)
+    user_id: int | None = None
+    unbind: bool = False
+    is_active: bool | None = None
 
 
 class PersonIn(BaseModel):
@@ -202,6 +215,8 @@ class UserUpdateIn(BaseModel):
     person_id: int | None = None
     is_active: bool | None = None
     can_use_social: bool | None = None
+    person_scope: str | None = Field(default=None, pattern=r"^(all|whitelist|blacklist|none)$")
+    person_access_ids: list[int] | None = Field(default=None, max_length=10000)
     unbind: bool = False
 
 

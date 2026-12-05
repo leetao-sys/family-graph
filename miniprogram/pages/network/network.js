@@ -17,18 +17,18 @@ function canvasStyle(e, highlightId) {
     return base;
   };
   if (e.type_code === "spouse") {
-    return { color: "rgba(181, 113, 100, " + alpha(0.8) + ")", width: hot ? 1.7 : 0.85, dash: [] };
+    return { color: "rgba(163, 77, 63, " + alpha(0.95) + ")", width: hot ? 1.8 : 1, dash: [] };
   }
   if (e.category === "social") {
-    return { color: "rgba(201, 162, 95, " + alpha(0.8) + ")", width: hot ? 1 : 0.5, dash: [1.2, 3] };
+    return { color: "rgba(138, 106, 61, " + alpha(0.85) + ")", width: hot ? 1.2 : 0.65, dash: [1.2, 3] };
   }
   if (e.type_code === "sibling") {
-    return { color: "rgba(150, 127, 92, " + alpha(0.72) + ")", width: hot ? 1.1 : 0.5, dash: [2, 3] };
+    return { color: "rgba(94, 79, 112, " + alpha(0.9) + ")", width: hot ? 1.3 : 0.7, dash: [2, 3] };
   }
   if (e.status === "derived") {
-    return { color: "rgba(150, 127, 92, " + alpha(0.58) + ")", width: hot ? 0.95 : 0.45, dash: [1, 2.5] };
+    return { color: "rgba(94, 79, 62, " + alpha(0.7) + ")", width: hot ? 1.1 : 0.6, dash: [1, 2.5] };
   }
-  return { color: "rgba(170, 155, 128, " + alpha(0.75) + ")", width: hot ? 1.6 : 0.75, dash: [] };
+  return { color: "rgba(86, 72, 52, " + alpha(0.92) + ")", width: hot ? 1.8 : 0.9, dash: [] };
 }
 
 function clamp(value, min, max) {
@@ -166,7 +166,7 @@ Page({
         loading: false,
         kin: kin,
         rel: "",
-        delay: n.id === data.center ? 0 : 100 + i * 55,
+        delay: n.id === data.center ? 0 : 180 + i * 70,
       });
     });
     const edges = new Map();
@@ -220,7 +220,7 @@ Page({
         loading: false,
         kin: "",
         rel: rel,
-        delay: 60 + i * 80,
+        delay: 140 + i * 90,
       });
       added.push(n.id);
     });
@@ -265,7 +265,7 @@ Page({
         top: Math.round((n.y + oy - NODE_H / 2) * 10) / 10,
         name: n.name,
         kin: n.kin || n.rel || "",
-        meta: format.years(n) || (n.is_living === false ? "已故" : "谱中人物"),
+        meta: [format.years(n), format.ageText(n)].filter(Boolean).join(" · ") || (n.is_living === false ? "已故" : "谱中人物"),
         avatar: format.avatarOf(n),
         genderClass: format.genderClass(n),
         deceased: format.isDeceased(n),
@@ -669,7 +669,8 @@ Page({
 
   useMe() {
     if (!this.meId) {
-      wx.showToast({ title: "账号未绑定人物", icon: "none" });
+      const user = session.getUser();
+      wx.showToast({ title: user && user.person_bound ? "无可见人物" : "账号未绑定人物", icon: "none" });
       return;
     }
     this.loadCenter(this.meId, true);
@@ -735,7 +736,7 @@ Page({
       id: n.id,
       name: n.name,
       kin: n.kin || n.rel || (id === g.center ? "谱心" : ""),
-      meta: format.years(n) || (n.is_living === false ? "已故" : "谱中人物"),
+      meta: [format.years(n), format.ageText(n)].filter(Boolean).join(" · ") || (n.is_living === false ? "已故" : "谱中人物"),
       avatar: format.avatarOf(n),
       expanded: !!n.expanded,
       isCenter: id === g.center,

@@ -76,7 +76,7 @@ Page({
       const item = Object.assign({}, r, {
         otherInitial: (r.other && r.other.name ? r.other.name : "谱").slice(0, 1),
         otherAvatar: format.avatarOf(r.other),
-        otherYears: format.years(r.other || {}),
+        otherYears: [format.years(r.other || {}), format.ageText(r.other || {})].filter(Boolean).join(" · "),
         deceased: r.other && r.other.is_living === false,
       });
       if (r.category === "kin") kin.push(item);
@@ -118,7 +118,7 @@ Page({
       kinFacts: kin,
       socialFacts: social,
       genText: format.generationText(person) || "谱中人物",
-      lifeText: format.lifeText(person),
+      lifeText: [format.lifeText(person), format.ageText(person)].filter(Boolean).join(" · "),
       isMe: !!me && me === person.id,
       canEdit: !!person.can_edit,
       hiddenNote: hidden,

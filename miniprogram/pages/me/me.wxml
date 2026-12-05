@@ -12,7 +12,7 @@
         <text>账号 {{user ? user.username : '—'}}</text>
       </view>
       <view class="me-tags">
-        <text wx:if="{{!person}}" class="tag">未绑定人物</text>
+        <text wx:if="{{!person}}" class="tag">{{user && user.person_bound ? '无可见人物' : '未绑定人物'}}</text>
         <text wx:if="{{person && person.generation_name}}" class="tag">{{person.generation_name}}字辈</text>
       </view>
     </view>
@@ -88,8 +88,6 @@
       <text class="menu-arrow">›</text>
     </view>
   </view>
-
-  <view class="me-logout btn btn-block" bindtap="logout">退 出 登 录</view>
 
   <view class="me-foot">
     <text>{{version}}</text>

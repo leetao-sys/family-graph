@@ -41,9 +41,16 @@ def validate_password_strength(password: str) -> str | None:
     return None
 
 
-def create_token(user_id: int, token_version: int) -> str:
-    exp = datetime.now(timezone.utc) + timedelta(hours=settings.token_hours)
-    return jwt.encode({"sub": str(user_id), "tv": token_version, "exp": exp}, settings.secret_key, "HS256")
+def create_token(user_id: int, token_version: int, wechat: bool = False,
+                 wechat_user_id: int | None = None) -> str:
+    payload = {"sub": str(user_id), "tv": token_version, "exp": datetime.now(timezone.utc) + timedelta(hours=settings.token_hours)}
+    if wechat:
+        # 微信会话没有输入密码的入口，不受「首次登录必须改密」限制；
+        # wuid 指向 wechat_users，解绑 / 停用后该会话立即失效。
+        payload["wx"] = 1
+        if wechat_user_id:
+            payload["wuid"] = wechat_user_id
+    return jwt.encode(payload, settings.secret_key, "HS256")
 
 
 def decode_token(token: str) -> dict | None:

@@ -335,7 +335,10 @@ export default function MapView({
                     <Avatar person={it.person} size={36} />
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div className="name">{it.person.name}{!it.person.is_living && <span className="muted small">（已故）</span>}</div>
-                      <div className="muted small">{it.person.birth_year ? `${it.person.birth_year} 年生` : ""}</div>
+                      <div className="muted small">
+                        {it.person.birth_year ? `${it.person.birth_year} 年生` : ""}
+                        {it.person.age_text ? ` · ${it.person.age_text}` : ""}
+                      </div>
                     </div>
                     <span className={`badge ${SOURCE_CLASS[it.source]}`}>{it.source_label}</span>
                   </li>

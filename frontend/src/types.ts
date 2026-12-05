@@ -24,6 +24,8 @@ export interface PersonBrief {
   avatar: string | null;
   generation: number | null;
   generation_name: string | null;
+  age: number | null;
+  age_text: string | null;
   hint?: string | null; // 搜索结果中用于区分同名人物：父母 / 配偶 / 分支
 }
 
@@ -73,8 +75,12 @@ export interface User {
   role: "admin" | "member";
   person_id: number | null;
   person: PersonBrief | null;
+  person_bound: boolean;
   must_change_password: boolean;
   can_use_social: boolean; // 社会关系功能：管理员始终可用，成员需管理员开通
+  person_scope: "all" | "whitelist" | "blacklist" | "none";
+  person_access_ids: number[];
+  wechat_bound?: boolean; // 是否已绑定微信（可多个微信绑同一账号）
 }
 
 export interface RelationType {

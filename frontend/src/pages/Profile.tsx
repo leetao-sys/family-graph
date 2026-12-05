@@ -59,7 +59,10 @@ export default function Profile() {
       <div className="card">
         <div className="card-body">
           {needsPerson && !user?.person_id ? (
-            <Empty title="当前账号尚未绑定人物" hint="请联系管理员把你的账号与族谱中的人物绑定。" />
+            <Empty
+              title={user?.person_bound ? "当前账号无可见人物" : "当前账号尚未绑定人物"}
+              hint={user?.person_bound ? undefined : "请联系管理员把你的账号与族谱中的人物绑定。"}
+            />
           ) : needsPerson && error ? (
             <ErrorState message={error} />
           ) : needsPerson && !person ? (

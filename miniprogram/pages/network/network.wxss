@@ -88,48 +88,6 @@
   border-radius: 2rpx;
 }
 
-.net-legend {
-  display: flex;
-  align-items: center;
-  margin-top: 12rpx;
-}
-
-.legend {
-  display: flex;
-  align-items: center;
-  margin-right: 20rpx;
-  font-size: 18rpx;
-  color: #9c8f78;
-}
-
-.legend-line {
-  width: 22rpx;
-  height: 2rpx;
-  margin-right: 6rpx;
-}
-
-.legend-kin {
-  background: #c0b198;
-}
-
-.legend-spouse {
-  background: #b57164;
-}
-
-.legend-sibling {
-  background: #a98f6a;
-}
-
-.legend-social {
-  background: #c9a25f;
-}
-
-.legend-hint {
-  font-size: 17rpx;
-  letter-spacing: 0.06em;
-  color: #b3a690;
-}
-
 /* ---------- 谱面 ---------- */
 .net-body {
   position: relative;
@@ -186,7 +144,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  animation: nodeBloom 640ms cubic-bezier(0.18, 0.9, 0.24, 1) both;
+  animation: nodeBloom 960ms cubic-bezier(0.18, 0.9, 0.24, 1) both;
 }
 
 @keyframes nodeBloom {

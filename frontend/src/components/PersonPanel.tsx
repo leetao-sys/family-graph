@@ -124,7 +124,10 @@ export default function PersonPanel({
                   {person.name}
                   {person.id === me && <span className="badge primary" style={{ marginLeft: 7, verticalAlign: "middle" }}>我</span>}
                 </div>
-                <div className="dates">{lifeText(person) || "生卒不详"}</div>
+                <div className="dates">
+                  {lifeText(person) || "生卒不详"}
+                  {person.age_text ? ` · ${person.age_text}` : ""}
+                </div>
                 <div className="badges">
                   <span className="badge">{GENDER_LABEL[person.gender]}</span>
                   {!person.is_living && <span className="badge">已故</span>}

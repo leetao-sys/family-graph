@@ -469,6 +469,8 @@
 
 /* ---------- 页脚：备案信息 ---------- */
 .app-footer {
+  flex: none;
+  width: 100%;
   max-width: 1180px;
   margin: 0 auto;
   padding: 4px 28px 28px;
@@ -606,10 +608,7 @@
     padding: 20px 16px 92px;
   }
   .app-footer {
-    padding: 0 16px 84px;
-  }
-  .main {
-    padding-bottom: 58px;
+    padding: 0 16px calc(66px + env(safe-area-inset-bottom));
   }
   .mobile-nav {
     display: flex;

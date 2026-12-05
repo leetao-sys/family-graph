@@ -13,7 +13,7 @@ page {
 
 .map-head {
   flex: none;
-  padding: 28rpx 32rpx 20rpx;
+  padding: 26rpx 32rpx 16rpx;
 }
 
 .map-title {
@@ -31,9 +31,53 @@ page {
   color: #8c806d;
 }
 
-.map-box {
+/* 姓名搜索 */
+.map-search {
   flex: none;
-  height: 44vh;
+  display: flex;
+  align-items: center;
+  margin: 0 24rpx 18rpx;
+  padding: 0 0 0 22rpx;
+  border: 1rpx solid #d7cab4;
+  background: rgba(255, 252, 244, 0.92);
+}
+
+.map-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 76rpx;
+  font-size: 26rpx;
+  color: #2a231a;
+}
+
+.map-search-placeholder {
+  color: #b3a690;
+}
+
+.map-search-clear {
+  flex: none;
+  width: 54rpx;
+  text-align: center;
+  font-size: 34rpx;
+  color: #a1937c;
+}
+
+.map-search-btn {
+  flex: none;
+  padding: 0 28rpx;
+  height: 76rpx;
+  line-height: 76rpx;
+  font-size: 25rpx;
+  letter-spacing: 0.08em;
+  color: #f8f2e6;
+  background: #a53a29;
+}
+
+/* 地图 */
+.map-box {
+  position: relative;
+  flex: none;
+  height: 66vh;
   margin: 0 24rpx;
   overflow: hidden;
   border: 1rpx solid #d7cab4;
@@ -46,56 +90,52 @@ page {
   height: 100%;
 }
 
-.map-list {
-  flex: 1;
-  min-height: 0;
-  margin-top: 14rpx;
-}
-
-.map-list-inner {
-  padding: 4rpx 24rpx calc(32rpx + env(safe-area-inset-bottom));
-}
-
-.map-place {
-  margin-bottom: 14rpx;
-  padding: 20rpx 22rpx;
-  border: 1rpx solid #ddd1ba;
-  background: rgba(255, 252, 244, 0.86);
-  transition: border-color 160ms ease, box-shadow 160ms ease;
-}
-
-.map-place.is-on {
-  border-color: rgba(165, 58, 41, 0.7);
-  box-shadow: 0 4rpx 16rpx rgba(165, 58, 41, 0.1);
-}
-
-.map-place-top {
+/* 点标记后的人物信息面板 */
+.map-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 76%;
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 22rpx 24rpx 10rpx;
+  border-top: 1rpx solid #d7cab4;
+  background: rgba(251, 246, 234, 0.97);
+  box-shadow: 0 -10rpx 30rpx -16rpx rgba(58, 43, 21, 0.5);
 }
 
-.map-place-address {
+.map-panel-head {
+  display: flex;
+  align-items: flex-start;
+}
+
+.map-panel-title {
   flex: 1;
   min-width: 0;
+  padding-right: 18rpx;
   font-family: "Songti SC", "STSong", serif;
-  font-size: 28rpx;
+  font-size: 30rpx;
+  line-height: 1.4;
   letter-spacing: 0.04em;
   color: #2a231a;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
-.map-place-count {
+.map-panel-close {
   flex: none;
-  margin-left: 16rpx;
-  font-size: 21rpx;
-  color: #a53a29;
+  width: 52rpx;
+  height: 52rpx;
+  margin-top: -8rpx;
+  margin-right: -8rpx;
+  line-height: 50rpx;
+  text-align: center;
+  font-size: 38rpx;
+  color: #8c806d;
 }
 
-.map-place-sub {
-  margin-top: 5rpx;
+.map-panel-sub {
+  margin-top: 4rpx;
   font-size: 20rpx;
   color: #9c8f78;
   overflow: hidden;
@@ -103,49 +143,74 @@ page {
   text-overflow: ellipsis;
 }
 
-.map-people {
-  display: flex;
-  flex-wrap: wrap;
+.map-panel-people {
+  flex: none;
   margin-top: 12rpx;
-  padding-bottom: 2rpx;
 }
 
-.map-person {
+.map-panel-person {
   display: flex;
   align-items: center;
-  margin: 8rpx 10rpx 0 0;
-  padding: 4rpx 14rpx 4rpx 4rpx;
-  border: 1rpx solid #e0d5bf;
-  border-radius: 999rpx;
-  background: rgba(250, 245, 234, 0.9);
+  padding: 16rpx 4rpx;
+  border-top: 1rpx solid #e2d7c2;
 }
 
-.map-avatar {
-  width: 46rpx;
-  height: 46rpx;
+.map-panel-person-hover {
+  background: rgba(228, 216, 195, 0.35);
+}
+
+.map-panel-avatar {
+  flex: none;
+  width: 76rpx;
+  height: 76rpx;
   border-radius: 50%;
   border: 1rpx solid #d7cab4;
   background: #efe6d5;
 }
 
-.map-avatar.is-deceased {
+.map-panel-avatar.is-deceased {
   opacity: 0.82;
   filter: grayscale(0.35);
 }
 
-.map-person-name {
-  margin-left: 10rpx;
-  font-size: 22rpx;
-  color: #4c4334;
+.map-panel-person-main {
+  flex: 1;
+  min-width: 0;
+  margin-left: 18rpx;
 }
 
-.map-foot {
-  padding: 14rpx 0 6rpx;
-  text-align: center;
-  font-size: 19rpx;
-  color: #a4977f;
+.map-panel-person-name {
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 30rpx;
+  letter-spacing: 0.04em;
+  color: #1d1812;
 }
 
+.map-panel-gu {
+  margin-left: 8rpx;
+  padding: 0 6rpx;
+  font-size: 18rpx;
+  color: #8c806d;
+  border: 1rpx solid #c9bda8;
+}
+
+.map-panel-person-sub {
+  margin-top: 3rpx;
+  font-size: 21rpx;
+  color: #8c806d;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.map-panel-arrow {
+  flex: none;
+  margin-left: 12rpx;
+  font-size: 30rpx;
+  color: #a53a29;
+}
+
+/* 状态 */
 .map-state {
   flex: 1;
   display: flex;

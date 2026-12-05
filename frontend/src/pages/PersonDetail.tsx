@@ -51,6 +51,7 @@ export default function PersonDetail() {
     ["性别", GENDER_LABEL[person.gender]],
     ["出生", person.is_living ? birthText(person) : null],
     ["生卒", person.is_living ? null : lifeText(person)],
+    ["年龄", person.age_text],
     ["世代", generationText(person)],
     ["排行", person.birth_order ? `第 ${person.birth_order}` : null],
     ["曾用名", person.former_name],

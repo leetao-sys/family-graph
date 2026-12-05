@@ -1,6 +1,7 @@
 """图数据装载、缓存，以及权限/隐私/校验等业务规则。"""
 import threading
 from collections import defaultdict, deque
+from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
 from sqlalchemy import func, or_, select, true
@@ -118,7 +119,8 @@ class GraphData:
             return True
         return social_allowed(viewer) and self.social_rels[rel_id] == viewer.id
 
-    def shortest_social_path(self, a: int, b: int, max_depth: int = 8, viewer: User | None = None):
+    def shortest_social_path(self, a: int, b: int, max_depth: int = 8, viewer: User | None = None,
+                             allowed: set[int] | None = None):
         """全部关系上的最短路径（BFS），返回 (人物 id 列表, 关系 id 列表)。"""
         prev = {a: None}
         q = deque([(a, 0)])
@@ -129,6 +131,8 @@ class GraphData:
             if d >= max_depth:
                 continue
             for v, rid, _ in self.adj.get(u, ()):
+                if allowed is not None and v not in allowed:
+                    continue
                 if viewer is not None and not self.rel_visible(rid, viewer):
                     continue
                 if v not in prev:
@@ -182,6 +186,50 @@ def birth_year(birth: str | None) -> str | None:
     return birth[:4] if birth else None
 
 
+def _date_parts(value: str | None) -> tuple[int, int | None, int | None] | None:
+    if not value:
+        return None
+    parts = str(value).split("-")
+    try:
+        year = int(parts[0])
+        month = int(parts[1]) if len(parts) > 1 and parts[1] else None
+        day = int(parts[2]) if len(parts) > 2 and parts[2] else None
+    except (TypeError, ValueError):
+        return None
+    return year, month, day
+
+
+def person_age(p: Person) -> int | None:
+    """年龄：在世按今天、已故按去世日期，与出生日期计算；只有年份时按年份差。"""
+    born = _date_parts(p.birth_date)
+    if not born:
+        return None
+    if p.is_living:
+        # 服务器通常是 UTC，按中国时区取“今天”，避免生日当天差一岁
+        today = datetime.now(timezone(timedelta(hours=8))).date()
+        end = (today.year, today.month, today.day)
+    else:
+        end = _date_parts(p.death_date)
+    if not end:
+        return None
+    birth_year, birth_month, birth_day = born
+    end_year, end_month, end_day = end
+    if end_year < birth_year:
+        return None
+    age = end_year - birth_year
+    # 有完整的月日时才扣掉“生日还没到”的那一年
+    if birth_month and end_month and (end_month, end_day or 1) < (birth_month, birth_day or 1):
+        age -= 1
+    return max(age, 0)
+
+
+def age_text(p: Person) -> str | None:
+    age = person_age(p)
+    if age is None:
+        return None
+    return f"{age} 岁" if p.is_living else f"享年 {age}"
+
+
 def avatar_url(person: Person, size: int = 128) -> str | None:
     if not person.avatar:
         return None
@@ -189,6 +237,7 @@ def avatar_url(person: Person, size: int = 128) -> str | None:
 
 
 def person_brief(p: Person, gd: GraphData | None = None) -> dict:
+    age = person_age(p)
     return {
         "id": p.id,
         "name": p.name,
@@ -198,6 +247,8 @@ def person_brief(p: Person, gd: GraphData | None = None) -> dict:
         "avatar": avatar_url(p),
         "generation": gd.generations.get(p.id) if gd else None,
         "generation_name": p.generation_name,
+        "age": age,
+        "age_text": age_text(p),
     }
 
 
@@ -235,6 +286,46 @@ def person_full(db: Session, p: Person, viewer: User) -> dict:
 def social_allowed(user: User) -> bool:
     """社会关系功能是否对该账号开放：管理员始终可用，普通成员需管理员开通。"""
     return user.role == "admin" or bool(user.can_use_social)
+
+
+def visible_person_ids(db: Session, user: User, gd: GraphData | None = None) -> set[int] | None:
+    """账号可见的人物 id 集合；None 表示全部可见。
+
+    - 管理员始终全部可见；
+    - 未绑定人物：一律不可见；
+    - all：全部可见；
+    - whitelist：仅名单内人物可见；
+    - blacklist：除名单外全部可见；
+    - none：全部不可见。
+    """
+    if user.role == "admin":
+        return None
+    if not user.person_id:
+        return set()
+    scope = (user.person_scope or "all").lower()
+    if scope == "all":
+        return None
+    if scope == "none":
+        return set()
+    ids = {int(x) for x in (user.person_access_ids or []) if str(x).lstrip("-").isdigit()}
+    if scope == "whitelist":
+        return ids
+    if scope == "blacklist":
+        all_ids = set(gd.info) if gd is not None else set(db.scalars(select(Person.id)))
+        return all_ids - ids
+    return set()
+
+
+def is_person_visible(db: Session, user: User, pid: int, gd: GraphData | None = None) -> bool:
+    visible = visible_person_ids(db, user, gd)
+    return visible is None or pid in visible
+
+
+def require_visible_person(db: Session, user: User, pid: int, gd: GraphData | None = None) -> Person:
+    person = require_person(db, pid)
+    if not is_person_visible(db, user, pid, gd):
+        raise HTTPException(403, "无权查看该人物")
+    return person
 
 
 def rel_visible_clause(db: Session, viewer: User):

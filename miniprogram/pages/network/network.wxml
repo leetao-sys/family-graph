@@ -6,22 +6,13 @@
       <view class="net-center-main" bindtap="openPicker" hover-class="net-center-hover">
         <view class="net-center-name">{{centerName || '选择谱心'}}</view>
         <view wx:if="{{loadingName}}" class="net-center-sub">正在展开 {{loadingName}} 的亲缘…</view>
-        <view wx:else class="net-center-sub">{{count}} 人 · 点人物展开一跳亲缘</view>
+        <view wx:else class="net-center-sub">{{count}} 人</view>
       </view>
       <view class="net-actions">
         <view wx:if="{{meId}}" class="top-btn" bindtap="useMe">我</view>
         <view class="top-btn" bindtap="collapseAll">收拢</view>
         <view class="top-btn" bindtap="fitAll">全览</view>
       </view>
-    </view>
-
-    <view class="net-legend">
-      <view class="legend"><view class="legend-line legend-kin"></view><text>亲子</text></view>
-      <view class="legend"><view class="legend-line legend-spouse"></view><text>婚姻</text></view>
-      <view class="legend"><view class="legend-line legend-sibling"></view><text>兄弟</text></view>
-      <view class="legend"><view class="legend-line legend-social"></view><text>社会</text></view>
-      <view class="spacer"></view>
-      <text class="legend-hint">长按人物可换谱心</text>
     </view>
   </view>
 

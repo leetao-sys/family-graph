@@ -137,15 +137,15 @@
 }
 
 .legend-child {
-  background: #bfb096;
+  background: #7f6e54;
 }
 
 .legend-marriage {
-  background: #b06a5c;
+  background: #a34d3f;
 }
 
 .legend-adoptive {
-  background: #9fb0c2;
+  background: #5f7f9e;
 }
 
 .legend-gu {
@@ -190,24 +190,24 @@
 /* 连线：用 1px 的 view 画直角折线 */
 .seg {
   position: absolute;
-  background: #c0b198;
+  background: #7f6e54;
 }
 
 .seg-child {
-  background: #c0b198;
+  background: #7f6e54;
 }
 
 .seg-adoptive {
-  background: #a3b3c4;
+  background: #5f7f9e;
 }
 
 .seg-marriage {
-  background: #b57164;
+  background: #a34d3f;
 }
 
 .seg-marriage-ended {
-  background: #b57164;
-  opacity: 0.45;
+  background: #a34d3f;
+  opacity: 0.55;
 }
 
 /* 人物卡片 */

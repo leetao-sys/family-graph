@@ -20,13 +20,16 @@ from ..services import (
     can_edit_relationship,
     derived_siblings,
     graph_data,
+    is_person_visible,
     person_brief,
     person_full,
     rel_visible_clause,
     relation_label,
     relation_types,
     require_person,
+    require_visible_person,
     validate_relationship,
+    visible_person_ids,
 )
 
 router = APIRouter(prefix="/api", tags=["人物"])
@@ -50,7 +53,13 @@ def list_persons(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
+    gd = graph_data(db)
+    visible = visible_person_ids(db, user, gd)
+    if visible is not None and not visible:
+        return {"total": 0, "items": []}
     stmt = select(Person)
+    if visible is not None:
+        stmt = stmt.where(Person.id.in_(visible))
     if q:
         like = f"%{q.strip()}%"
         stmt = stmt.where(
@@ -65,25 +74,28 @@ def list_persons(
         stmt = stmt.where(Person.gender == gender)
     total = db.scalar(select(func.count()).select_from(stmt.subquery()))
     rows = db.scalars(stmt.order_by(Person.surname, Person.given_name, Person.id).offset((page - 1) * size).limit(size))
-    gd = graph_data(db)
     items = []
     for p in rows:
         b = person_brief(p, gd)
-        b.update(branch=p.branch, birth_order=p.birth_order, death_date=p.death_date, hint=_identity_hint(gd, p))
+        b.update(branch=p.branch, birth_order=p.birth_order, death_date=p.death_date,
+                 hint=_identity_hint(gd, p, visible))
         items.append(b)
     return {"total": total, "items": items}
 
 
-def _identity_hint(gd, p: Person) -> str | None:
+def _identity_hint(gd, p: Person, visible: set[int] | None = None) -> str | None:
     """区分同名人物的简短说明：父母 > 配偶 > 分支/籍贯。"""
     parts = []
     for pid, kind in gd.kin.parents.get(p.id, ()):
+        if visible is not None and pid not in visible:
+            continue
         info = gd.info.get(pid)
         if info and kind == "parent":
             role = {"male": "父", "female": "母"}.get(info.gender, "亲")
             parts.append(f"{role} {info.name}")
     if not parts:
         sp = sorted(gd.kin.spouses.get(p.id, ()), key=lambda t: not t[1])
+        sp = [x for x in sp if visible is None or x[0] in visible]
         if sp and sp[0][0] in gd.info:
             parts.append(f"{'配偶' if sp[0][1] else '前配偶'} {gd.info[sp[0][0]].name}")
     if not parts:
@@ -93,19 +105,25 @@ def _identity_hint(gd, p: Person) -> str | None:
 
 @router.get("/persons/{pid}")
 def get_person(pid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return person_full(db, require_person(db, pid), user)
+    return person_full(db, require_visible_person(db, user, pid), user)
 
 
 @router.get("/persons/{pid}/relationships")
 def person_relationships(pid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    require_person(db, pid)
-    types = relation_types(db)
     gd = graph_data(db)
-    rows = db.scalars(
-        select(Relationship).where(
-            or_(Relationship.person_a_id == pid, Relationship.person_b_id == pid), rel_visible_clause(db, user)
+    visible = visible_person_ids(db, user, gd)
+    require_visible_person(db, user, pid, gd)
+    if visible is not None and not visible:
+        return []
+    types = relation_types(db)
+    stmt = select(Relationship).where(
+        or_(Relationship.person_a_id == pid, Relationship.person_b_id == pid), rel_visible_clause(db, user)
+    )
+    if visible is not None:
+        stmt = stmt.where(
+            Relationship.person_a_id.in_(visible), Relationship.person_b_id.in_(visible)
         )
-    ).all()
+    rows = db.scalars(stmt).all()
     others = {r.person_b_id if r.person_a_id == pid else r.person_a_id for r in rows}
     persons = {p.id: p for p in db.scalars(select(Person).where(Person.id.in_(others)))} if others else {}
     out = []
@@ -150,6 +168,8 @@ def person_relationships(pid: int, user: User = Depends(current_user), db: Sessi
     # 由共同父母推导的兄弟姐妹（未单独登记“兄弟姐妹”关系），只读显示
     sib_type = next((t for t in types.values() if t.kinship_role == "sibling"), None)
     derived = derived_siblings(gd, pid) if sib_type else []
+    if visible is not None:
+        derived = [d for d in derived if d["id"] in visible]
     if derived:
         sp = {p.id: p for p in db.scalars(select(Person).where(Person.id.in_([d["id"] for d in derived])))}
         for d in derived:
@@ -229,7 +249,7 @@ def update_person(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    p = require_person(db, pid)
+    p = require_visible_person(db, user, pid)
     if user.role != "admin" and user.person_id != pid:
         raise HTTPException(403, "只能修改自己的资料")
     if not (body.surname or body.given_name):
@@ -276,7 +296,7 @@ def delete_person(pid: int, user: User = Depends(admin_user), db: Session = Depe
 async def upload_avatar(
     pid: int, file: UploadFile = File(...), user: User = Depends(current_user), db: Session = Depends(get_db)
 ):
-    p = require_person(db, pid)
+    p = require_visible_person(db, user, pid)
     if user.role != "admin" and user.person_id != pid:
         raise HTTPException(403, "只能修改自己的头像")
     if file.content_type not in ALLOWED_IMAGE_TYPES:
@@ -308,7 +328,7 @@ async def upload_avatar(
 
 @router.delete("/persons/{pid}/avatar")
 def delete_avatar(pid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    p = require_person(db, pid)
+    p = require_visible_person(db, user, pid)
     if user.role != "admin" and user.person_id != pid:
         raise HTTPException(403, "只能修改自己的头像")
     if p.avatar:
@@ -340,6 +360,12 @@ def get_avatar(
     if not viewer:
         raise HTTPException(401, "未登录或登录已过期")
     if not filename.endswith(".webp") or "/" in filename or "\\" in filename or ".." in filename:
+        raise HTTPException(404)
+    try:
+        avatar_pid = int(filename.split("_", 1)[0])
+    except ValueError:
+        raise HTTPException(404)
+    if not is_person_visible(db, viewer, avatar_pid):
         raise HTTPException(404)
     path = os.path.join(_avatar_dir(), filename)
     if not os.path.isfile(path):

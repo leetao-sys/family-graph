@@ -7,7 +7,7 @@ from ..db import get_db
 from ..deps import current_user
 from ..models import DEFAULT_PRIVACY, Person, Place, Relationship, User
 from ..schemas import PlaceIn
-from ..services import graph_data, person_brief, relation_types
+from ..services import graph_data, person_brief, relation_types, visible_person_ids
 
 router = APIRouter(prefix="/api", tags=["地图与年谱"])
 
@@ -42,8 +42,11 @@ def _visibility(db: Session, viewer: User):
 def map_persons(user: User = Depends(current_user), db: Session = Depends(get_db)):
     gd = graph_data(db)
     visible = _visibility(db, user)
+    allowed = visible_person_ids(db, user, gd)
     items, missing = [], []
     for p in db.scalars(select(Person)):
+        if allowed is not None and p.id not in allowed:
+            continue
         chosen = None
         for field, label in ADDRESS_FIELDS:
             if field == "burial_place" and p.is_living:
@@ -101,14 +104,21 @@ def timeline(
 ):
     gd = graph_data(db)
     visible = _visibility(db, user)
+    allowed = visible_person_ids(db, user, gd)
     wanted = set(types.split(",")) if types else set(EVENT_LABEL)
+    if person_id and allowed is not None and person_id not in allowed:
+        return {"events": []}
     scope = set(gd.kin.bfs_tree(person_id, max_depth=2)) if person_id else None
-    persons = {p.id: p for p in db.scalars(select(Person))}
+    if scope is not None and allowed is not None:
+        scope &= allowed
+    persons = {p.id: p for p in db.scalars(select(Person)) if allowed is None or p.id in allowed}
     briefs = {pid: person_brief(p, gd) for pid, p in persons.items()}
     events = []
 
     def add(kind: str, date: str | None, pids: list[int], place: str | None = None):
         if not date or kind not in wanted:
+            return
+        if any(pid not in persons for pid in pids):
             return
         if scope is not None and not any(pid in scope for pid in pids):
             return

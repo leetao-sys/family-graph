@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Calculator, ChevronsDown, Download, Home, Maximize, Minus, Plus, X } from "lucide-react";
+import { Calculator, Download, Home, Maximize, Minus, Plus, X } from "lucide-react";
 import { get, qs } from "../api";
 import { useAuth } from "../auth";
 import { avatarOf, GENDER_COLOR } from "../avatars";
@@ -82,6 +82,21 @@ export default function Tree() {
   }, [root, mode, gen, reload]);
 
   const layout: TreeLayout | null = useMemo(() => (data ? layoutTree(data, collapsed) : null), [data, collapsed]);
+  const rootGen = data && root !== null ? (data.persons[root]?.generation ?? null) : null;
+  const genChoices = useMemo(() => {
+    const base = [1, 2, 3, 4, 5, 6, 7, 8];
+    if (typeof rootGen !== "number" || rootGen < 2) {
+      return base.map((g) => ({ value: g, label: `${g} 代` }));
+    }
+    // 最后一个选项固定为始祖那一代：谱心的世代号就是到第一代的代数
+    const values = [...new Set([...base.filter((g) => g < rootGen), rootGen])].sort((a, b) => a - b);
+    return values.map((g) => ({ value: g, label: g === rootGen ? "始祖那一代" : `${g} 代` }));
+  }, [rootGen]);
+  useEffect(() => {
+    if (!data || genChoices.some((o) => o.value === gen)) return;
+    const fallback = genChoices.some((o) => o.value === 3) ? 3 : genChoices[genChoices.length - 1]?.value;
+    if (fallback) setParam("gen", String(fallback));
+  }, [data, genChoices, gen]);
   const spousesByPid = useMemo(() => {
     const m = new Map<number, number[]>();
     for (const s of data?.spouses ?? []) {
@@ -274,17 +289,14 @@ export default function Tree() {
         </div>
         <label className="row small">
           <span className="hide-mobile">代数</span>
-          <select className="select" style={{ height: 30, width: 72 }} value={gen} onChange={(e) => setParam("gen", e.target.value)} aria-label="上下代数">
-            {[1, 2, 3, 4, 5, 6, 8].map((g) => (
-              <option key={g} value={g}>
-                {g} 代
+          <select className="select" style={{ height: 30, width: 100 }} value={gen} onChange={(e) => setParam("gen", e.target.value)} aria-label="上下代数">
+            {genChoices.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
               </option>
             ))}
           </select>
         </label>
-        <button className="icon-btn" title="展开全部已加载世代" aria-label="展开全部已加载世代" onClick={() => setCollapsed(new Set())}>
-          <ChevronsDown size={16} />
-        </button>
         </>)}
         <span className="spacer" />
         <div className="tabs" style={{ borderBottom: "none" }} role="tablist">
@@ -382,7 +394,7 @@ export default function Tree() {
                     .filter(Boolean)
                     .join(" ");
                   const name = p.name.length > 6 ? p.name.slice(0, 6) + "…" : p.name;
-                  const subText = [years(p), p.generation_name].filter(Boolean).join(" · ");
+                  const subText = [years(p), p.age_text, p.generation_name].filter(Boolean).join(" · ");
                   const sub = subText.length > 16 ? subText.slice(0, 16) + "…" : subText;
                   const spouseIds = spousesByPid.get(c.pid) ?? [];
                   return (
@@ -491,7 +503,6 @@ export default function Tree() {
               <span className="row" style={{ gap: 4 }}><i className="dot" style={{ background: GENDER_COLOR.female }} />女</span>
               <span className="row" style={{ gap: 4 }}><i className="dot" style={{ background: GENDER_COLOR.unknown }} />未知</span>
               <span className="row" style={{ gap: 4 }}><i className="dot deceased" />已故</span>
-              <span className="muted">拖动缩放 · 点 + 展开</span>
             </div>
             <div className="floating zoom-ctrl">
               <button className="icon-btn" aria-label="放大" title="放大" onClick={() => zoomAt((wrapRef.current?.clientWidth || 0) / 2, (wrapRef.current?.clientHeight || 0) / 2, 1.25)}>

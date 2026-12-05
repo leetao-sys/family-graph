@@ -11,6 +11,7 @@ from ..services import (
     can_edit_relationship,
     graph_data,
     invalidate,
+    is_person_visible,
     person_brief,
     rel_is_visible,
     social_allowed,
@@ -19,6 +20,7 @@ from ..services import (
     relationship_suggestions,
     relation_types,
     validate_relationship,
+    visible_person_ids,
 )
 
 router = APIRouter(prefix="/api", tags=["关系"])
@@ -123,7 +125,15 @@ def list_relationships(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
+    gd = graph_data(db)
+    visible = visible_person_ids(db, user, gd)
+    if visible is not None and not visible:
+        return {"total": 0, "items": []}
     stmt = select(Relationship).where(rel_visible_clause(db, user))
+    if visible is not None:
+        stmt = stmt.where(
+            Relationship.person_a_id.in_(visible), Relationship.person_b_id.in_(visible)
+        )
     if person_id:
         stmt = stmt.where(or_(Relationship.person_a_id == person_id, Relationship.person_b_id == person_id))
     if type_id:
@@ -143,6 +153,10 @@ def _check(db: Session, body: RelationshipIn, user: User, exclude_id: int | None
     t = relation_types(db).get(body.type_id)
     if not t or (t.category == "social" and not social_allowed(user)):
         raise HTTPException(422, "关系类型不存在")
+    if user.role != "admin" and not (
+        is_person_visible(db, user, body.person_a_id) and is_person_visible(db, user, body.person_b_id)
+    ):
+        raise HTTPException(403, "无权查看该人物")
     if not can_edit_relationship(user, t, body.person_a_id, body.person_b_id):
         raise HTTPException(403, "普通成员只能维护与自己相关的社会关系")
     errors, warnings = validate_relationship(db, body.person_a_id, body.person_b_id, t, exclude_id, viewer=user,
@@ -176,6 +190,10 @@ def _load_editable(db: Session, rid: int, user: User) -> Relationship:
     r = db.get(Relationship, rid)
     if not r or not rel_is_visible(db, r, user):
         raise HTTPException(404, "关系不存在")
+    if user.role != "admin" and not (
+        is_person_visible(db, user, r.person_a_id) and is_person_visible(db, user, r.person_b_id)
+    ):
+        raise HTTPException(404, "关系不存在")
     t = relation_types(db)[r.type_id]
     if not can_edit_relationship(user, t, r.person_a_id, r.person_b_id):
         raise HTTPException(403, "普通成员只能维护与自己相关的社会关系")
@@ -199,6 +217,10 @@ def update_relationship(rid: int, body: RelationshipIn, user: User = Depends(cur
 def confirm_relationship(rid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     r = db.get(Relationship, rid)
     if not r or r.status != "pending" or not rel_is_visible(db, r, user):
+        raise HTTPException(404, "没有待确认的关系")
+    if user.role != "admin" and not (
+        is_person_visible(db, user, r.person_a_id) and is_person_visible(db, user, r.person_b_id)
+    ):
         raise HTTPException(404, "没有待确认的关系")
     if user.role != "admin" and user.person_id not in (r.person_a_id, r.person_b_id):
         raise HTTPException(403, "无权确认该关系")

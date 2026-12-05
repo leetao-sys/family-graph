@@ -20,7 +20,7 @@ Page({
     birthdayBound: true,
     birthdayError: "",
     loadingBirthdays: true,
-    version: "v1.0.0",
+    version: "v2.0.1",
   },
 
   onLoad() {
@@ -36,7 +36,7 @@ Page({
     } catch (e) {
       version = "";
     }
-    if (version) this.setData({ version: "v" + version });
+    if (version && version !== "0.0.0") this.setData({ version: "v" + version });
   },
 
   onShow() {
@@ -101,7 +101,10 @@ Page({
     if (this.data.user && this.data.user.person_id) {
       wx.navigateTo({ url: "/pages/person/person?id=" + this.data.user.person_id });
     } else {
-      wx.showToast({ title: "账号尚未绑定人物", icon: "none" });
+      wx.showToast({
+        title: this.data.user && this.data.user.person_bound ? "无可见人物" : "账号尚未绑定人物",
+        icon: "none",
+      });
     }
   },
 
@@ -146,7 +149,7 @@ Page({
   logout() {
     wx.showModal({
       title: "退出登录",
-      content: "退出后需要重新输入账号密码，确定退出？",
+      content: "退出后需要重新微信登录，确定退出？",
       confirmText: "退出",
       confirmColor: "#a53a29",
       success: function (res) {

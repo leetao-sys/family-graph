@@ -13,11 +13,31 @@ from .. import audit, csv_import
 from ..db import get_db
 from ..deps import admin_user, current_user
 from ..geocode import geocode_addresses, has_key, missing_addresses
-from ..models import Article, AuditLog, KinshipRule, Person, Place, RelationType, Relationship, Setting, User, utcnow
-from ..schemas import KinshipRuleIn, SettingsIn, UserCreateIn, UserUpdateIn
+from ..models import (
+    Article,
+    AuditLog,
+    KinshipRule,
+    Person,
+    Place,
+    RelationType,
+    Relationship,
+    Setting,
+    User,
+    WechatUser,
+    utcnow,
+)
+from ..schemas import (
+    KinshipRuleIn,
+    SettingsIn,
+    UserCreateIn,
+    UserUpdateIn,
+    WechatUserCreateIn,
+    WechatUserUpdateIn,
+)
 from ..security import hash_password, validate_password_strength
 from ..config import settings
-from ..services import PERSON_FIELDS, invalidate, relation_types
+from ..services import PERSON_FIELDS, invalidate, person_brief, relation_types
+from ..wechat import new_bind_code
 from .auth import user_out
 
 router = APIRouter(prefix="/api", tags=["管理"])
@@ -32,7 +52,7 @@ def _temp_password() -> str:
 def list_users(admin: User = Depends(admin_user), db: Session = Depends(get_db)):
     out = []
     for u in db.scalars(select(User).order_by(User.id)):
-        d = user_out(db, u)
+        d = user_out(db, u, force_person=True)
         d.update(is_active=u.is_active, social_enabled=bool(u.can_use_social), last_login_at=u.last_login_at.isoformat() if u.last_login_at else None,
                  locked=bool(u.locked_until and u.locked_until > utcnow()))
         out.append(d)
@@ -63,7 +83,7 @@ def create_user(body: UserCreateIn, admin: User = Depends(admin_user), db: Sessi
     db.flush()
     audit.record(db, admin, "create", "user", u.id, f"新增账号 {u.username}", after=audit.snapshot(u))
     db.commit()
-    return {**user_out(db, u), "initial_password": password}
+    return {**user_out(db, u, force_person=True), "initial_password": password}
 
 
 @router.put("/admin/users/{uid}")
@@ -82,6 +102,17 @@ def update_user(uid: int, body: UserUpdateIn, admin: User = Depends(admin_user),
             u.token_version += 1  # 立即踢下线
     if body.can_use_social is not None:
         u.can_use_social = body.can_use_social
+    if body.person_access_ids is not None:
+        ids = sorted({int(x) for x in body.person_access_ids})
+        if ids:
+            found = set(db.scalars(select(Person.id).where(Person.id.in_(ids))))
+            if len(found) != len(ids):
+                raise HTTPException(422, "选择的人物不存在")
+        u.person_access_ids = ids
+    if body.person_scope is not None:
+        u.person_scope = body.person_scope
+        if body.person_scope in ("all", "none"):
+            u.person_access_ids = []
     if body.unbind:
         u.person_id = None
     elif body.person_id is not None:
@@ -89,7 +120,7 @@ def update_user(uid: int, body: UserUpdateIn, admin: User = Depends(admin_user),
         u.person_id = body.person_id
     audit.record(db, admin, "update", "user", u.id, f"修改账号 {u.username}", before, audit.snapshot(u))
     db.commit()
-    return user_out(db, u)
+    return user_out(db, u, force_person=True)
 
 
 @router.post("/admin/users/{uid}/reset-password")
@@ -116,7 +147,114 @@ def delete_user(uid: int, admin: User = Depends(admin_user), db: Session = Depen
     if u.id == admin.id:
         raise HTTPException(409, "不能删除自己的账号")
     audit.record(db, admin, "delete", "user", u.id, f"删除账号 {u.username}", before=audit.snapshot(u))
+    # 微信用户保留，但解除与已删除账号的绑定，管理员可再绑到其他账号
+    for row in db.scalars(select(WechatUser).where(WechatUser.user_id == u.id)):
+        row.user_id = None
+    db.flush()
     db.delete(u)
+    db.commit()
+    return {"ok": True}
+
+
+# —— 微信用户（小程序登录） ——
+def _wechat_out(db: Session, row: WechatUser) -> dict:
+    user = db.get(User, row.user_id) if row.user_id else None
+    person = db.get(Person, user.person_id) if user and user.person_id else None
+    return {
+        "id": row.id,
+        "remark": row.remark or "",
+        "bind_code": row.bind_code,
+        "openid_tail": (row.openid or "")[-6:],
+        "has_openid": bool(row.openid),
+        "user_id": row.user_id,
+        "username": user.username if user else None,
+        "person": person_brief(person) if person else None,
+        "bound": bool(row.user_id),
+        "is_active": row.is_active,
+        "last_login_at": row.last_login_at.isoformat() if row.last_login_at else None,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+    }
+
+
+def _unique_bind_code(db: Session) -> str:
+    for _ in range(30):
+        code = new_bind_code()
+        if not db.scalar(select(WechatUser.id).where(WechatUser.bind_code == code)):
+            return code
+    raise HTTPException(500, "绑定码生成失败，请重试")
+
+
+def _check_wechat_account(db: Session, user_id: int | None) -> None:
+    if user_id is None:
+        return
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(422, "绑定的账号不存在")
+    if not user.is_active:
+        raise HTTPException(422, "绑定的账号已停用，请先启用账号")
+
+
+@router.get("/admin/wechat-users")
+def list_wechat_users(admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+    """微信用户列表：管理员可在这里把某个微信绑定到家族账号（支持多个微信绑同一账号）。"""
+    rows = db.scalars(
+        select(WechatUser).order_by(WechatUser.user_id.is_(None).desc(), WechatUser.id.desc())
+    ).all()
+    return [_wechat_out(db, row) for row in rows]
+
+
+@router.post("/admin/wechat-users", status_code=201)
+def create_wechat_user(body: WechatUserCreateIn, admin: User = Depends(admin_user),
+                       db: Session = Depends(get_db)):
+    """预先登记一个微信用户，可同时指定家族账号。
+
+    小程序拿不到用户微信号，只有 openid；因此这里生成一个绑定码，
+    把绑定码告诉本人，他首次微信登录后输入即可认领这条记录。
+    """
+    _check_wechat_account(db, body.user_id)
+    row = WechatUser(
+        remark=(body.remark or "").strip() or None,
+        user_id=body.user_id,
+        bind_code=_unique_bind_code(db),
+    )
+    db.add(row)
+    db.flush()
+    audit.record(db, admin, "create", "wechat_user", row.id,
+                 f"新增微信用户 {row.remark or '(未备注)'}", after=audit.snapshot(row))
+    db.commit()
+    return _wechat_out(db, row)
+
+
+@router.put("/admin/wechat-users/{wid}")
+def update_wechat_user(wid: int, body: WechatUserUpdateIn, admin: User = Depends(admin_user),
+                       db: Session = Depends(get_db)):
+    row = db.get(WechatUser, wid)
+    if not row:
+        raise HTTPException(404, "微信用户不存在")
+    before = audit.snapshot(row)
+    if body.remark is not None:
+        row.remark = body.remark.strip() or None
+    if body.is_active is not None:
+        row.is_active = body.is_active
+    if body.unbind:
+        row.user_id = None
+    elif body.user_id is not None:
+        _check_wechat_account(db, body.user_id)
+        row.user_id = body.user_id
+    audit.record(db, admin, "update", "wechat_user", row.id,
+                 f"修改微信用户 {row.remark or row.bind_code}", before, audit.snapshot(row))
+    db.commit()
+    return _wechat_out(db, row)
+
+
+@router.delete("/admin/wechat-users/{wid}")
+def delete_wechat_user(wid: int, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+    row = db.get(WechatUser, wid)
+    if not row:
+        raise HTTPException(404, "微信用户不存在")
+    audit.record(db, admin, "delete", "wechat_user", row.id,
+                 f"删除微信用户 {row.remark or row.bind_code}", before=audit.snapshot(row))
+    db.delete(row)
     db.commit()
     return {"ok": True}
 
@@ -561,5 +699,6 @@ def summary(admin: User = Depends(admin_user), db: Session = Depends(get_db)):
         "persons": db.scalar(select(func.count(Person.id))),
         "relationships": db.scalar(select(func.count(Relationship.id))),
         "users": db.scalar(select(func.count(User.id))),
+        "wechat_users": db.scalar(select(func.count(WechatUser.id))),
         "relation_types": len(relation_types(db)),
     }

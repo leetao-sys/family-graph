@@ -70,7 +70,7 @@ function yearsOf(n: { birth_year: string | null; is_living: boolean; birth_date?
 
 function metaOf(n: AtlasNode) {
   const years = yearsOf(n);
-  if (years) return years;
+  if (years) return [years, n.age_text].filter(Boolean).join(" · ");
   if (n.generation !== null && n.generation !== undefined) return `第 ${n.generation + 1} 世`;
   return "谱中人物";
 }
@@ -850,7 +850,6 @@ export default function Network() {
   }, [hovered, graph]);
 
   const loaded = graph?.nodes.size ?? 0;
-  const progress = total > 0 ? Math.min(100, (loaded / total) * 100) : 0;
 
   /* ---------------- 选择谱心页 ---------------- */
   if (!center) {
@@ -863,7 +862,6 @@ export default function Network() {
             <div className="intro-mark">
               <Seal char="谱" size={44} />
               <div>
-                <div className="intro-kicker">以人为中心 · 展开一族</div>
                 <div className="muted small" style={{ letterSpacing: ".12em" }}>
                   纸谱 · 谱系桌面
                 </div>
@@ -872,13 +870,10 @@ export default function Network() {
             <h1>
               以谁为<em>谱心</em>？
             </h1>
-            <p className="intro-lead">
-              选定一位人物，先看其一度亲缘。拖动画布向外，周围的人物会循着墨线一点点浮现；双击任一人物，即可换一位谱心。
-            </p>
             <div className="intro-search">
               <PersonPicker
                 autoFocus
-                placeholder="搜索姓名 / 字 / 号 / 曾用名"
+                placeholder="搜索姓名"
                 ariaLabel="搜索人物作为谱心"
                 onChange={(p) => p && changeCenter(p.id, p.name)}
               />
@@ -907,10 +902,6 @@ export default function Network() {
                 </button>
               ))}
               {suggestLoading && <span className="muted small">正在翻检谱册…</span>}
-            </div>
-            <div className="intro-foot">
-              <span>谱中 {total ? `${total} 人` : "人物"}，一世一系</span>
-              <span>拖动 · 缩放 · 点人展开</span>
             </div>
           </div>
         </div>
@@ -1199,16 +1190,17 @@ export default function Network() {
             <div className="atlas-legend-row">
               <span className="line-sample dashed" style={{ color: "var(--indigo)" }} /> 兄弟姐妹 · 虚线
             </div>
-            <div className="atlas-legend-row">
-              <span className="line-sample dashed" style={{ color: "var(--social)" }} /> 社会关系 · 茶线
-            </div>
+            {(user?.role === "admin" || user?.can_use_social) && (
+              <div className="atlas-legend-row">
+                <span className="line-sample dashed" style={{ color: "var(--social)" }} /> 社会关系 · 茶线
+              </div>
+            )}
             <div className="atlas-legend-row">
               <span className="dot" style={{ background: GENDER_COLOR.male }} /> 男
               <span className="dot" style={{ background: GENDER_COLOR.female, marginLeft: 8 }} /> 女
               <span className="dot" style={{ background: GENDER_COLOR.unknown, marginLeft: 8 }} /> 未知
               <span className="dot" style={{ background: "var(--deceased)", marginLeft: 8 }} /> 已故
             </div>
-            <div className="atlas-legend-note">朱印为谱心，黛青为已故；展开后出现的旁支以淡线相连，可点「旁支」显示全部。</div>
           </div>
         ) : (
           <button className="atlas-tool" style={{ position: "absolute", left: 16, top: 66 }} onClick={() => setLegendOpen(true)}>
@@ -1281,17 +1273,6 @@ export default function Network() {
               正在展开 {loadingName} 的亲缘
             </div>
           )}
-          <div className="atlas-progress">
-            <span>已展开</span>
-            <b>{loaded}</b>
-            <span>{total ? `/ ${total}` : "人"}</span>
-            {total > 0 && (
-              <span className="bar">
-                <i style={{ width: `${progress}%` }} />
-              </span>
-            )}
-          </div>
-          <div className="atlas-hint">拖动画布 · 滚轮缩放 · 点人物展开一跳</div>
         </div>
       </div>
 
