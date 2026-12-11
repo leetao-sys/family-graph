@@ -9,7 +9,7 @@ from ..config import settings
 from ..db import get_db
 from ..deps import current_user_allow_pending
 from ..models import Person, User, WechatUser, utcnow
-from ..schemas import ChangePasswordIn, LoginIn, WechatClaimIn, WechatLoginIn
+from ..schemas import ChangePasswordIn, LoginIn, WechatBindAccountIn, WechatLoginIn
 from ..security import (
     COOKIE_NAME,
     create_token,
@@ -18,11 +18,9 @@ from ..security import (
     verify_password,
 )
 from ..services import person_brief, visible_person_ids
-from ..wechat import app_credentials, exchange_code, new_bind_code, normalize_bind_code
+from ..wechat import app_credentials, create_select_token, exchange_code, read_select_token
 
 router = APIRouter(prefix="/api/auth", tags=["认证"])
-
-UNBOUND_MESSAGE = "该微信尚未绑定家族账号，请联系家族管理员绑定后再登录"
 
 
 def _issue_session(response: Response, user: User, wechat: bool = False,
@@ -72,28 +70,35 @@ def user_out(db: Session, user: User, force_person: bool = False) -> dict:
     }
 
 
-def _unique_bind_code(db: Session) -> str:
-    for _ in range(30):
-        code = new_bind_code()
-        if not db.scalar(select(WechatUser.id).where(WechatUser.bind_code == code)):
-            return code
-    raise HTTPException(500, "绑定码生成失败，请重试")
-
-
-def _unbound(row: WechatUser, message: str = UNBOUND_MESSAGE) -> dict:
-    """未绑定账号的微信：返回绑定码，由用户告知管理员在网页端完成绑定。"""
-    return {
-        "bound": False,
-        "bind_code": row.bind_code,
-        "message": message,
-    }
+def _wechat_candidates(db: Session) -> list[dict]:
+    """可绑定的账号：有绑定人物、非管理员、启用中、尚未绑定任何微信。"""
+    used = select(WechatUser.user_id).where(WechatUser.user_id.isnot(None))
+    rows = db.execute(
+        select(User, Person)
+        .join(Person, Person.id == User.person_id)
+        .where(
+            User.role == "member",
+            User.is_active.is_(True),
+            User.person_id.isnot(None),
+            User.id.notin_(used),
+        )
+        .order_by(User.username)
+    ).all()
+    return [
+        {
+            "id": user.id,
+            "username": user.username,
+            "person_name": person.name,
+            "label": f"{person.name}（{user.username}）",
+        }
+        for user, person in rows
+    ]
 
 
 def _wechat_session(db: Session, response: Response, row: WechatUser, openid: str,
                     unionid: str | None) -> dict:
     if not row.user_id:
-        db.commit()
-        return _unbound(row)
+        raise HTTPException(403, "该微信尚未绑定账号")
     user = db.get(User, row.user_id)
     if not user or not user.is_active:
         raise HTTPException(403, "绑定的家族账号已停用，请联系管理员")
@@ -139,64 +144,66 @@ def login(body: LoginIn, response: Response, db: Session = Depends(get_db)):
 
 @router.post("/wechat/login")
 def wechat_login(body: WechatLoginIn, response: Response, db: Session = Depends(get_db)):
-    """wx.login 的 code 换 openid：已绑定直接登录；未绑定返回绑定码，提示联系管理员。"""
+    """wx.login 的 code 换 openid：已绑定直接登录；未绑定返回可选账号列表。"""
     appid, secret = app_credentials(db)
     info, error = exchange_code(body.code, appid, secret)
     if not info:
         raise HTTPException(400, error or "微信登录失败")
     openid = info["openid"]
     row = db.scalar(select(WechatUser).where(WechatUser.openid == openid))
+    if row:
+        if not row.is_active:
+            raise HTTPException(403, "该微信已被管理员停用，请联系管理员")
+        if info.get("unionid") and not row.unionid:
+            row.unionid = info["unionid"]
+        if row.user_id:
+            return _wechat_session(db, response, row, openid, info.get("unionid"))
+        db.commit()
+    return {
+        "bound": False,
+        "select_token": create_select_token(openid, info.get("unionid")),
+        "accounts": _wechat_candidates(db),
+    }
+
+
+@router.post("/wechat/bind-account")
+def wechat_bind_account(body: WechatBindAccountIn, response: Response, db: Session = Depends(get_db)):
+    """未绑定微信选择一个“已绑定人物、未绑定微信”的账号，二次确认后绑定并登录。"""
+    info = read_select_token(body.select_token)
+    if not info:
+        raise HTTPException(400, "选择已过期，请重新微信登录")
+    if not body.confirm:
+        raise HTTPException(400, "请再次确认绑定")
+    openid = info["openid"]
+    unionid = info.get("unionid") or None
+
+    row = db.scalar(select(WechatUser).where(WechatUser.openid == openid))
+    if row and not row.is_active:
+        raise HTTPException(403, "该微信已被管理员停用，请联系管理员")
+    target = db.scalar(select(User).where(User.id == body.user_id).with_for_update())
+    if not target or not target.is_active or target.role != "member" or not target.person_id:
+        raise HTTPException(409, "该账号不可绑定")
+    if row and row.user_id and row.user_id != target.id:
+        raise HTTPException(409, "该微信已绑定其他账号")
+    other = db.scalar(
+        select(WechatUser.id).where(
+            WechatUser.user_id == target.id,
+            WechatUser.id != (row.id if row else 0),
+        )
+    )
+    if other:
+        raise HTTPException(409, "该账号已绑定微信")
     if not row:
-        row = WechatUser(openid=openid, unionid=info.get("unionid"), bind_code=_unique_bind_code(db))
+        row = WechatUser(openid=openid, unionid=unionid, user_id=target.id)
         db.add(row)
         db.flush()
-    elif not row.is_active:
-        raise HTTPException(403, "该微信已被管理员停用，请联系管理员")
-    elif info.get("unionid") and not row.unionid:
-        row.unionid = info["unionid"]
-    if row.user_id:
-        return _wechat_session(db, response, row, openid, info.get("unionid"))
+    else:
+        row.user_id = target.id
+        if unionid and not row.unionid:
+            row.unionid = unionid
+    audit.record(db, target, "update", "wechat_user", row.id, f"微信选择账号 {target.username} 绑定")
     db.commit()
-    return _unbound(row)
-
-
-@router.post("/wechat/claim")
-def wechat_claim(body: WechatClaimIn, response: Response, db: Session = Depends(get_db)):
-    """输入管理员预先给出的绑定码，把当前微信认领到那条微信用户记录。
-
-    管理员如果已经在这条记录上绑定了家族账号，认领后立即登录；
-    只建了记录还没绑定账号时，认领后仍需管理员绑定。
-    """
-    appid, secret = app_credentials(db)
-    info, error = exchange_code(body.code, appid, secret)
-    if not info:
-        raise HTTPException(400, error or "微信登录失败")
-    openid = info["openid"]
-    code = normalize_bind_code(body.bind_code)
-    if len(code) < 4:
-        raise HTTPException(400, "绑定码格式不正确")
-    row = db.scalar(select(WechatUser).where(WechatUser.bind_code == code))
-    if not row or not row.is_active:
-        raise HTTPException(400, "绑定码无效或已停用，请联系管理员")
-    if row.openid and row.openid != openid:
-        raise HTTPException(409, "该绑定码已被其他微信使用，请向管理员重新索取")
-
-    other = db.scalar(select(WechatUser).where(WechatUser.openid == openid))
-    if other and other.id != row.id:
-        if other.user_id is not None:
-            raise HTTPException(409, "该微信已绑定家族账号，请直接微信登录")
-        # 首次登录时自动生成、尚未绑定的临时记录：认领时合并备注并删除，避免一个微信两条记录
-        if other.remark and not row.remark:
-            row.remark = other.remark
-        db.delete(other)
-        db.flush()
-
-    row.openid = openid
-    if info.get("unionid"):
-        row.unionid = info["unionid"]
-    audit.record(db, None, "update", "wechat_user", row.id, "微信输入绑定码认领")
-    db.commit()
-    return _wechat_session(db, response, row, openid, info.get("unionid"))
+    return _wechat_session(db, response, row, openid, unionid)
 
 
 @router.post("/logout")

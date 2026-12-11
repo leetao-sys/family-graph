@@ -1,19 +1,19 @@
-"""微信小程序登录：code → openid，以及绑定码生成。"""
+"""微信小程序登录：code → openid，以及首次登录选择账号用的短期凭证。"""
 import json
 import os
-import secrets
 import urllib.parse
 import urllib.request
+from datetime import datetime, timedelta, timezone
 
+import jwt
 from sqlalchemy.orm import Session
 
+from .config import settings
 from .models import Setting
 
 JSCODE_URL = "https://api.weixin.qq.com/sns/jscode2session"
-
-# 去掉容易混淆的 0/O、1/I，方便管理员在电话 / 微信里口述绑定码
-BIND_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-BIND_CODE_LENGTH = 6
+SELECT_SCOPE = "wechat_select"
+SELECT_MINUTES = 10
 
 
 def app_credentials(db: Session) -> tuple[str, str]:
@@ -64,10 +64,25 @@ def exchange_code(code: str, appid: str, secret: str, timeout: float = 8) -> tup
     }, ""
 
 
-def new_bind_code() -> str:
-    return "".join(secrets.choice(BIND_CODE_ALPHABET) for _ in range(BIND_CODE_LENGTH))
+def create_select_token(openid: str, unionid: str | None) -> str:
+    exp = datetime.now(timezone.utc) + timedelta(minutes=SELECT_MINUTES)
+    return jwt.encode(
+        {
+            "scope": SELECT_SCOPE,
+            "openid": openid,
+            "unionid": unionid or "",
+            "exp": exp,
+        },
+        settings.secret_key,
+        "HS256",
+    )
 
 
-def normalize_bind_code(value: str | None) -> str:
-    """绑定码不区分大小写，并忽略空格 / 连字符。"""
-    return "".join(ch for ch in (value or "").upper() if ch in BIND_CODE_ALPHABET)
+def read_select_token(token: str) -> dict | None:
+    try:
+        data = jwt.decode(token, settings.secret_key, algorithms=["HS256"])
+    except jwt.PyJWTError:
+        return None
+    if data.get("scope") != SELECT_SCOPE or not data.get("openid"):
+        return None
+    return data

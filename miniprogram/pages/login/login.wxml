@@ -11,41 +11,36 @@
     <button
       class="wechat-btn"
       loading="{{wechatLoading}}"
-      disabled="{{wechatLoading || claiming}}"
+      disabled="{{wechatLoading || binding}}"
       bindtap="wechatLogin"
     >
       <text class="wechat-mark">微</text>
-      <text>{{wechatLoading ? '正在唤起微信…' : (unbound ? '重新检查绑定' : '微信一键登录')}}</text>
+      <text>{{wechatLoading ? '正在唤起微信…' : (unbound ? '重新获取账号' : '微信一键登录')}}</text>
     </button>
 
-    <view wx:if="{{!unbound}}" class="login-hint">首次使用请联系管理员绑定账号</view>
+    <view wx:if="{{!unbound}}" class="login-hint">首次使用请选择要绑定的账号</view>
 
     <view wx:if="{{unbound}}" class="unbound">
       <view class="unbound-title">微信尚未绑定账号</view>
 
-      <view class="unbound-code" bindtap="copyCode">
-        <view class="unbound-code-main">
-          <text class="unbound-code-label">绑定码</text>
-          <text class="unbound-code-value">{{bindCode}}</text>
-        </view>
-        <text class="unbound-code-copy">复制</text>
-      </view>
+      <block wx:if="{{accounts.length}}">
+        <view class="unbound-tip">请选择要绑定的账号</view>
+        <picker
+          mode="selector"
+          range="{{accounts}}"
+          range-key="label"
+          value="{{accountIndex}}"
+          bindchange="onAccountChange"
+        >
+          <view class="account-picker">
+            <text class="account-picker-text">{{accounts[accountIndex].label}}</text>
+            <text class="account-picker-arrow">▾</text>
+          </view>
+        </picker>
+        <view class="unbound-claim-btn" bindtap="bindAccount">{{binding ? '绑定中…' : '绑定并登录'}}</view>
+      </block>
 
-      <view class="unbound-tip">请将绑定码告知管理员</view>
-
-      <view class="unbound-claim">
-        <input
-          class="field-input unbound-input"
-          value="{{codeInput}}"
-          maxlength="16"
-          placeholder="输入管理员给的绑定码"
-          placeholder-class="field-placeholder"
-          confirm-type="done"
-          bindinput="onCodeInput"
-          bindconfirm="claim"
-        />
-        <view class="unbound-claim-btn" bindtap="claim">{{claiming ? '绑定中' : '绑定'}}</view>
-      </view>
+      <view wx:else class="unbound-tip">暂无可绑定账号，请联系管理员</view>
     </view>
   </view>
 

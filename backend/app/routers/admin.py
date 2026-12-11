@@ -31,13 +31,11 @@ from ..schemas import (
     SettingsIn,
     UserCreateIn,
     UserUpdateIn,
-    WechatUserCreateIn,
     WechatUserUpdateIn,
 )
 from ..security import hash_password, validate_password_strength
 from ..config import settings
 from ..services import PERSON_FIELDS, invalidate, person_brief, relation_types
-from ..wechat import new_bind_code
 from .auth import user_out
 
 router = APIRouter(prefix="/api", tags=["管理"])
@@ -163,7 +161,6 @@ def _wechat_out(db: Session, row: WechatUser) -> dict:
     return {
         "id": row.id,
         "remark": row.remark or "",
-        "bind_code": row.bind_code,
         "openid_tail": (row.openid or "")[-6:],
         "has_openid": bool(row.openid),
         "user_id": row.user_id,
@@ -174,14 +171,6 @@ def _wechat_out(db: Session, row: WechatUser) -> dict:
         "last_login_at": row.last_login_at.isoformat() if row.last_login_at else None,
         "created_at": row.created_at.isoformat() if row.created_at else None,
     }
-
-
-def _unique_bind_code(db: Session) -> str:
-    for _ in range(30):
-        code = new_bind_code()
-        if not db.scalar(select(WechatUser.id).where(WechatUser.bind_code == code)):
-            return code
-    raise HTTPException(500, "绑定码生成失败，请重试")
 
 
 def _check_wechat_account(db: Session, user_id: int | None) -> None:
@@ -203,28 +192,6 @@ def list_wechat_users(admin: User = Depends(admin_user), db: Session = Depends(g
     return [_wechat_out(db, row) for row in rows]
 
 
-@router.post("/admin/wechat-users", status_code=201)
-def create_wechat_user(body: WechatUserCreateIn, admin: User = Depends(admin_user),
-                       db: Session = Depends(get_db)):
-    """预先登记一个微信用户，可同时指定家族账号。
-
-    小程序拿不到用户微信号，只有 openid；因此这里生成一个绑定码，
-    把绑定码告诉本人，他首次微信登录后输入即可认领这条记录。
-    """
-    _check_wechat_account(db, body.user_id)
-    row = WechatUser(
-        remark=(body.remark or "").strip() or None,
-        user_id=body.user_id,
-        bind_code=_unique_bind_code(db),
-    )
-    db.add(row)
-    db.flush()
-    audit.record(db, admin, "create", "wechat_user", row.id,
-                 f"新增微信用户 {row.remark or '(未备注)'}", after=audit.snapshot(row))
-    db.commit()
-    return _wechat_out(db, row)
-
-
 @router.put("/admin/wechat-users/{wid}")
 def update_wechat_user(wid: int, body: WechatUserUpdateIn, admin: User = Depends(admin_user),
                        db: Session = Depends(get_db)):
@@ -240,9 +207,16 @@ def update_wechat_user(wid: int, body: WechatUserUpdateIn, admin: User = Depends
         row.user_id = None
     elif body.user_id is not None:
         _check_wechat_account(db, body.user_id)
+        other = db.scalar(
+            select(WechatUser.id).where(
+                WechatUser.user_id == body.user_id, WechatUser.id != row.id
+            )
+        )
+        if other:
+            raise HTTPException(409, "该账号已绑定微信")
         row.user_id = body.user_id
     audit.record(db, admin, "update", "wechat_user", row.id,
-                 f"修改微信用户 {row.remark or row.bind_code}", before, audit.snapshot(row))
+                 f"修改微信用户 {row.remark or (row.openid or '')[-6:]}", before, audit.snapshot(row))
     db.commit()
     return _wechat_out(db, row)
 
@@ -253,7 +227,7 @@ def delete_wechat_user(wid: int, admin: User = Depends(admin_user), db: Session 
     if not row:
         raise HTTPException(404, "微信用户不存在")
     audit.record(db, admin, "delete", "wechat_user", row.id,
-                 f"删除微信用户 {row.remark or row.bind_code}", before=audit.snapshot(row))
+                 f"删除微信用户 {row.remark or (row.openid or '')[-6:]}", before=audit.snapshot(row))
     db.delete(row)
     db.commit()
     return {"ok": True}

@@ -143,7 +143,7 @@ export default function Login() {
           )}
 
           <div className="login-meta">
-            <span>v2.0.1 · 纸谱</span>
+            <span>v2.0.2 · 纸谱</span>
           </div>
           {settings.icp_number && (
             <div className="login-icp">

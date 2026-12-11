@@ -358,12 +358,14 @@ def test_amap_web_key_admin_only(admin):
     admin.put("/api/settings", json={"amap_web_key": ""})
 
 
-def test_wechat_login_bind_and_reuse(admin, monkeypatch):
+def test_wechat_select_account_and_reuse(admin, monkeypatch):
     from app.routers import auth
 
-    username = "wxbinduser"
-    password = "Wechat12345"
-    created = admin.post("/api/admin/users", json={"username": username, "password": password, "role": "member"})
+    pid = _person(admin, "微", "绑定", "male", "1990")
+    username = "wxselectuser"
+    created = admin.post(
+        "/api/admin/users", json={"username": username, "password": "Wechat12345", "person_id": pid}
+    )
     assert created.status_code == 201, created.text
     uid = created.json()["id"]
 
@@ -371,93 +373,87 @@ def test_wechat_login_bind_and_reuse(admin, monkeypatch):
         auth,
         "exchange_code",
         lambda code, appid, secret: (
-            {"openid": "openid-test-001", "unionid": "unionid-test-001"},
+            {"openid": "openid-" + code, "unionid": "unionid-" + code},
             "",
         ),
     )
     client = make_client()
-    first = client.post("/api/auth/wechat/login", json={"code": "first-code"})
+    first = client.post("/api/auth/wechat/login", json={"code": "wx1"})
     assert first.status_code == 200, first.text
     data = first.json()
     assert data["bound"] is False
-    assert data["bind_code"]
-    assert "管理员" in data["message"]
-    assert "bind_token" not in data
+    assert data["select_token"]
+    assert "bind_code" not in data
+    accounts = data["accounts"]
+    assert any(a["id"] == uid and a["person_name"] == "微绑定" for a in accounts)
+    # 管理员账号、未绑定人物的账号不出现在候选里
+    assert all(a["username"] != "admin" for a in accounts)
 
-    # 管理员在网页端看到这条待绑定微信，并把它绑定到家族账号
-    rows = admin.get("/api/admin/wechat-users").json()
-    row = next(r for r in rows if r["bind_code"] == data["bind_code"])
-    assert row["bound"] is False and row["has_openid"] is True
-    bound = admin.put(f"/api/admin/wechat-users/{row['id']}", json={"user_id": uid})
+    # 未二次确认不能绑定
+    bad = client.post(
+        "/api/auth/wechat/bind-account",
+        json={"select_token": data["select_token"], "user_id": uid, "confirm": False},
+    )
+    assert bad.status_code == 400
+
+    bound = client.post(
+        "/api/auth/wechat/bind-account",
+        json={"select_token": data["select_token"], "user_id": uid, "confirm": True},
+    )
     assert bound.status_code == 200, bound.text
+    assert bound.json()["bound"] is True
     assert bound.json()["username"] == username
-
-    again = client.post("/api/auth/wechat/login", json={"code": "second-code"})
-    assert again.status_code == 200, again.text
-    assert again.json()["bound"] is True
-    assert again.json()["username"] == username
-    assert again.json()["wechat_bound"] is True
-    assert again.json()["token"]
+    assert bound.json()["wechat_bound"] is True
+    assert bound.json()["token"]
     # 微信会话不受“首次登录必须改密”限制
     assert client.get("/api/graph/stats").status_code == 200
 
-    # 管理员解绑后，已签发的微信会话立即失效
+    # 已绑定的微信再次登录直接进入
+    again = client.post("/api/auth/wechat/login", json={"code": "wx1"})
+    assert again.status_code == 200, again.text
+    assert again.json()["bound"] is True
+    assert again.json()["username"] == username
+
+    # 管理员列表不再有绑定码
+    rows = admin.get("/api/admin/wechat-users").json()
+    row = next(r for r in rows if r["username"] == username)
+    assert "bind_code" not in row
+    assert row["bound"] is True
+
+    # 解绑后旧会话立即失效，重新登录会再次出现账号选择
     assert admin.put(f"/api/admin/wechat-users/{row['id']}", json={"unbind": True}).status_code == 200
     assert client.get("/api/graph/stats").status_code == 401
+    again2 = client.post("/api/auth/wechat/login", json={"code": "wx1"})
+    assert again2.status_code == 200
+    assert again2.json()["bound"] is False
+    assert any(a["id"] == uid for a in again2.json()["accounts"])
 
 
-def test_wechat_prebind_code_and_multiple_wechats(admin, monkeypatch):
+def test_wechat_candidate_excludes_bound_account(admin, monkeypatch):
     from app.routers import auth
 
-    username = "wxprebind"
+    pid = _person(admin, "微", "候选", "female", "1992")
     created = admin.post(
-        "/api/admin/users", json={"username": username, "password": "Wechat12345", "role": "member"}
+        "/api/admin/users", json={"username": "wxcandidate", "password": "Wechat12345", "person_id": pid}
     )
     assert created.status_code == 201, created.text
     uid = created.json()["id"]
-
-    # 管理员先建微信用户并绑定账号，把绑定码告诉本人
-    pre = admin.post(
-        "/api/admin/wechat-users",
-        json={"remark": "张三（微信号 zhangsan）", "user_id": uid},
-    )
-    assert pre.status_code == 201, pre.text
-    code = pre.json()["bind_code"]
-    assert pre.json()["bound"] is True
-
     monkeypatch.setattr(
         auth,
         "exchange_code",
-        lambda login_code, appid, secret: (
-            {"openid": "openid-" + login_code, "unionid": "unionid-" + login_code},
-            "",
-        ),
+        lambda code, appid, secret: ({"openid": "openid-" + code, "unionid": None}, ""),
     )
-    client = make_client()
-    # 用户第一次微信登录：先生成一条待绑定记录
-    first = client.post("/api/auth/wechat/login", json={"code": "wx1"})
-    assert first.json()["bound"] is False
-    # 输入管理员给的绑定码，认领后直接登录
-    claimed = client.post("/api/auth/wechat/claim", json={"code": "wx1", "bind_code": code.lower()})
-    assert claimed.status_code == 200, claimed.text
-    assert claimed.json()["bound"] is True
-    assert claimed.json()["username"] == username
-
-    # 多个微信可以绑定同一个家族账号
-    pre2 = admin.post("/api/admin/wechat-users", json={"remark": "张三的另一台手机", "user_id": uid})
-    assert pre2.status_code == 201, pre2.text
-    client2 = make_client()
-    claimed2 = client2.post(
-        "/api/auth/wechat/claim", json={"code": "wx2", "bind_code": pre2.json()["bind_code"]}
+    first = make_client().post("/api/auth/wechat/login", json={"code": "wx-c1"}).json()
+    assert any(a["id"] == uid for a in first["accounts"])
+    bound = make_client().post(
+        "/api/auth/wechat/bind-account",
+        json={"select_token": first["select_token"], "user_id": uid, "confirm": True},
     )
-    assert claimed2.status_code == 200, claimed2.text
-    assert claimed2.json()["username"] == username
-    same = [r for r in admin.get("/api/admin/wechat-users").json() if r["username"] == username]
-    assert len(same) == 2
-
-    # 无效绑定码给出可读提示
-    bad = make_client().post("/api/auth/wechat/claim", json={"code": "wx3", "bind_code": "ZZZZZZ"})
-    assert bad.status_code == 400
+    assert bound.status_code == 200, bound.text
+    # 另一个微信不能再选择这个已绑定微信的账号
+    second = make_client().post("/api/auth/wechat/login", json={"code": "wx-c2"}).json()
+    assert second["bound"] is False
+    assert all(a["id"] != uid for a in second["accounts"])
 
 
 def test_person_age_calculation():

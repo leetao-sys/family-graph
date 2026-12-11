@@ -109,11 +109,11 @@ docker compose ps          # 等 db / backend / web 都变成 healthy
 
 1. 后端：`cd backend && .venv\Scripts\python -m uvicorn app.main:app --port 8000 --host 0.0.0.0`
 2. 微信开发者工具 → 导入 `miniprogram/`；`config.js` 改后端地址，`project.config.json` 填自己的 AppID（默认 `touristappid` 可先跑界面）。
-3. 详情 → 本地设置 → 勾选「不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书」，点「微信一键登录」。首次使用需管理员在网页端「微信用户」中绑定；若提示未绑定，把页面上的绑定码发给管理员即可。
+3. 详情 → 本地设置 → 勾选「不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书」，点「微信一键登录」。首次使用若未绑定，选择一个已绑定人物、尚未绑定微信的账号并确认即可；没有可选账号时联系管理员。
 
 工程自检（不需要开发者工具）：`node scripts/miniprogram-check.js`；tabBar 图标与默认头像由 `python scripts/miniprogram_assets.py` 生成。
 
-后端为小程序增加的能力且向后兼容：登录 / 改密响应体多返回 `token`、`/api` 接受 `Authorization: Bearer` 或 `X-Auth-Token`、头像接口接受 `?token=`（`<image>` 不能带请求头）；微信登录使用独立的 `wechat_users` 表（一个系统账号可绑多个微信，多个微信亦可绑定同一账号），网页端管理后台提供微信用户管理。网页端 Cookie 登录、接口路径与字段均未改动。
+后端为小程序增加的能力且向后兼容：登录 / 改密响应体多返回 `token`、`/api` 接受 `Authorization: Bearer` 或 `X-Auth-Token`、头像接口接受 `?token=`（`<image>` 不能带请求头）；微信登录使用独立的 `wechat_users` 表，一个微信只能绑定一个账号、一个账号只接受一个微信，网页端管理后台提供微信用户管理。网页端 Cookie 登录、接口路径与字段均未改动。
 
 ## 本地开发
 

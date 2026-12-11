@@ -2,15 +2,16 @@ const api = require("../../utils/api");
 const session = require("../../utils/session");
 
 const app = getApp();
-const FALLBACK_VERSION = "v2.0.1";
+const FALLBACK_VERSION = "v2.0.2";
 
 Page({
   data: {
     wechatLoading: false,
-    claiming: false,
+    binding: false,
     unbound: false,
-    bindCode: "",
-    codeInput: "",
+    accounts: [],
+    accountIndex: 0,
+    selectToken: "",
     siteName: "家族关系图谱",
     version: FALLBACK_VERSION,
   },
@@ -35,7 +36,7 @@ Page({
   finishLogin(data) {
     session.setSession(data);
     app.globalData.user = session.getUser();
-    this.setData({ wechatLoading: false, claiming: false, unbound: false });
+    this.setData({ wechatLoading: false, binding: false, unbound: false });
     wx.switchTab({ url: "/pages/network/network" });
   },
 
@@ -44,7 +45,7 @@ Page({
     wx.login({
       success: function (res) {
         if (!res.code) {
-          self.setData({ wechatLoading: false, claiming: false });
+          self.setData({ wechatLoading: false, binding: false });
           wx.showToast({ title: "微信登录失败，请重试", icon: "none" });
           return;
         }
@@ -52,83 +53,75 @@ Page({
           .post("/api/auth/wechat/login", { code: res.code }, { auth: false })
           .then(function (data) {
             if (data.bound === false) {
+              const accounts = data.accounts || [];
               self.setData({
                 wechatLoading: false,
-                claiming: false,
+                binding: false,
                 unbound: true,
-                bindCode: data.bind_code || "",
+                accounts: accounts,
+                accountIndex: 0,
+                selectToken: data.select_token || "",
               });
               return;
             }
             self.finishLogin(data);
           })
           .catch(function (err) {
-            self.setData({ wechatLoading: false, claiming: false });
+            self.setData({ wechatLoading: false, binding: false });
             wx.showToast({ title: err.message || "微信登录失败", icon: "none", duration: 2600 });
           });
       },
       fail: function () {
-        self.setData({ wechatLoading: false, claiming: false });
+        self.setData({ wechatLoading: false, binding: false });
         wx.showToast({ title: "微信登录失败，请重试", icon: "none" });
       },
     });
   },
 
   wechatLogin() {
-    if (this.data.wechatLoading || this.data.claiming) return;
+    if (this.data.wechatLoading || this.data.binding) return;
     this.setData({ wechatLoading: true });
     this.requestLogin();
   },
 
-  /** 管理员绑定后，点上方的微信按钮重新检查即可（wx.login 的 code 只能用一次） */
-  onCodeInput(e) {
-    this.setData({ codeInput: e.detail.value });
+  onAccountChange(e) {
+    this.setData({ accountIndex: Number(e.detail.value) });
   },
 
-  /** 管理员预先给了绑定码：输入后认领，可直接登录 */
-  claim() {
-    if (this.data.claiming || this.data.wechatLoading) return;
-    const code = this.data.codeInput.trim();
-    if (!code) {
-      wx.showToast({ title: "请输入管理员给的绑定码", icon: "none" });
+  bindAccount() {
+    if (this.data.binding || this.data.wechatLoading) return;
+    const account = this.data.accounts[this.data.accountIndex];
+    if (!account) {
+      wx.showToast({ title: "请选择账号", icon: "none" });
       return;
     }
-    this.setData({ claiming: true });
+    if (!this.data.selectToken) {
+      wx.showToast({ title: "请重新微信登录", icon: "none" });
+      return;
+    }
     const self = this;
-    wx.login({
+    wx.showModal({
+      title: "确认绑定",
+      content: "确认绑定到 " + account.label + "？",
+      confirmText: "绑定",
+      confirmColor: "#a53a29",
       success: function (res) {
-        if (!res.code) {
-          self.setData({ claiming: false });
-          wx.showToast({ title: "微信登录失败，请重试", icon: "none" });
-          return;
-        }
+        if (!res.confirm) return;
+        self.setData({ binding: true });
         api
-          .post("/api/auth/wechat/claim", { code: res.code, bind_code: code }, { auth: false })
+          .post(
+            "/api/auth/wechat/bind-account",
+            { select_token: self.data.selectToken, user_id: account.id, confirm: true },
+            { auth: false }
+          )
           .then(function (data) {
-            if (data.bound === false) {
-              self.setData({
-                claiming: false,
-                unbound: true,
-                bindCode: data.bind_code || self.data.bindCode,
-              });
-              return;
-            }
             self.finishLogin(data);
           })
           .catch(function (err) {
-            self.setData({ claiming: false });
+            self.setData({ binding: false });
             wx.showToast({ title: err.message || "绑定失败", icon: "none", duration: 2600 });
           });
       },
-      fail: function () {
-        self.setData({ claiming: false });
-        wx.showToast({ title: "微信登录失败，请重试", icon: "none" });
-      },
     });
-  },
-
-  copyCode() {
-    if (!this.data.bindCode) return;
-    wx.setClipboardData({ data: this.data.bindCode });
   },
 });

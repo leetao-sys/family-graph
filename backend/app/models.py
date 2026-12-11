@@ -139,9 +139,8 @@ class User(Base):
 class WechatUser(Base):
     """微信小程序用户（openid）与系统账号的绑定关系。
 
-    一个系统账号可以绑定多个微信（例如家人的微信都归到同一账号），
-    一个微信只能绑定一个系统账号。管理员也可以先建一条没有 openid 的记录
-    （备注姓名 / 微信号），把绑定码告诉本人，本人首次微信登录后输入绑定码认领。
+    一个微信只能绑定一个系统账号；首次微信登录时由本人从
+    “已绑定人物、尚未绑定微信、非管理员”的账号中选择并二次确认。
     """
 
     __tablename__ = "wechat_users"
@@ -152,8 +151,7 @@ class WechatUser(Base):
     user_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
-    remark: Mapped[str | None] = mapped_column(String(128))  # 管理员备注：姓名 / 微信号 / 手机号
-    bind_code: Mapped[str] = mapped_column(String(16), unique=True, index=True)
+    remark: Mapped[str | None] = mapped_column(String(128))  # 管理员备注
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

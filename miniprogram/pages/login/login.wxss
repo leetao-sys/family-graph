@@ -89,7 +89,7 @@
   color: #8c806d;
 }
 
-/* 未绑定：展示绑定码 / 输入管理员给的绑定码 */
+/* 未绑定：选择已有账号并二次确认 */
 .unbound {
   margin-top: 28rpx;
   padding-top: 26rpx;
@@ -104,73 +104,46 @@
   text-align: center;
 }
 
-.unbound-code {
+.unbound-tip {
+  margin: 16rpx 0 0;
+  font-size: 21rpx;
+  color: #8c806d;
+}
+
+.account-picker {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-top: 22rpx;
-  padding: 18rpx 24rpx;
-  border: 1rpx solid #d7cab4;
-  background: rgba(251, 246, 234, 0.72);
-}
-
-.unbound-code-main {
-  display: flex;
-  align-items: baseline;
-}
-
-.unbound-code-label {
-  font-size: 21rpx;
-  color: #8c806d;
-}
-
-.unbound-code-value {
-  margin-left: 18rpx;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 42rpx;
-  letter-spacing: 0.22em;
-  color: #2a231a;
-}
-
-.unbound-code-copy {
-  flex: none;
-  padding: 6rpx 12rpx;
-  font-size: 21rpx;
-  color: #a53a29;
-  border: 1rpx solid rgba(165, 58, 41, 0.35);
-}
-
-.unbound-tip {
-  margin: 14rpx 0 0;
-  font-size: 21rpx;
-  color: #8c806d;
-}
-
-.unbound-claim {
-  display: flex;
-  align-items: stretch;
-  margin-top: 20rpx;
-}
-
-.unbound-input {
-  flex: 1;
-  min-width: 0;
-  height: 80rpx;
+  height: 84rpx;
+  margin-top: 14rpx;
   padding: 0 22rpx;
   border: 1rpx solid #d7cab4;
   background: rgba(255, 252, 244, 0.86);
-  font-size: 26rpx;
-  letter-spacing: 0.08em;
+}
+
+.account-picker-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 27rpx;
+  color: #2a231a;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.account-picker-arrow {
+  flex: none;
+  margin-left: 12rpx;
+  font-size: 22rpx;
+  color: #8c806d;
 }
 
 .unbound-claim-btn {
-  flex: none;
-  width: 120rpx;
   height: 80rpx;
-  margin-left: 12rpx;
+  margin-top: 20rpx;
   line-height: 80rpx;
   text-align: center;
-  font-size: 24rpx;
+  font-size: 26rpx;
+  letter-spacing: 0.08em;
   color: #f8f2e6;
   background: #a53a29;
 }

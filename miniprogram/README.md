@@ -14,7 +14,7 @@
    - `USE_PROD = false` + `DEV_MODE = "remote"`：远程测试服务器（把 `config.js` 里的 `REMOTE_BASE_URL` 改成你自己的开发服务器地址，仅开发调试）
    - `USE_PROD = true`：正式环境 `https://api.kongtongshu.com`（必须是已备案 + HTTPS 域名）
 5. 「详情 → 本地设置」勾选 **不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书**。
-6. 点「微信一键登录」。账号由家族管理员在网页端「谱务管理 → 微信用户」中绑定；首次使用若提示未绑定，把页面上的绑定码告诉管理员，绑定后点「重新检查」即可。
+6. 点「微信一键登录」。首次使用若未绑定，选择一个已绑定人物、尚未绑定微信的账号，确认后即可登录；没有可选账号时联系管理员。
 
 > 真机预览和体验版必须使用 HTTPS 域名，并且要在小程序后台把域名加入
 > 「开发 → 开发设置 → 服务器域名」的 request / uploadFile / downloadFile 白名单。
@@ -31,7 +31,7 @@
 | `pages/articles` / `pages/article` | 文章列表 / 详情 |
 | `pages/map` | 族人地图：按姓名搜索，点标记查看该地点人物 |
 | `pages/me` | 我的：生日提醒、隐私说明、退出 |
-| `pages/login` / `pages/password` | 微信登录（未绑定提示绑定码）/ 修改密码 |
+| `pages/login` / `pages/password` | 微信登录（未绑定时选择账号并二次确认）/ 修改密码 |
 | `components/person-picker` | 人物搜索选择器 |
 | `utils/api.js` | 请求层（Bearer Token、错误处理、401 跳转） |
 | `utils/tree-layout.js` | 族谱布局（移植自网页端，输出线段） |

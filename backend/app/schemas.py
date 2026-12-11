@@ -44,16 +44,12 @@ class WechatLoginIn(BaseModel):
     code: str = Field(min_length=1, max_length=256)
 
 
-class WechatClaimIn(BaseModel):
-    """首次登录认领管理员预先创建的微信用户（或把绑定码换成登录态）。"""
+class WechatBindAccountIn(BaseModel):
+    """首次微信登录：从候选账号中选择一个并二次确认绑定。"""
 
-    code: str = Field(min_length=1, max_length=256)
-    bind_code: str = Field(min_length=4, max_length=32)
-
-
-class WechatUserCreateIn(BaseModel):
-    remark: str | None = Field(default=None, max_length=128)
-    user_id: int | None = None
+    select_token: str = Field(min_length=1, max_length=2048)
+    user_id: int
+    confirm: bool = False
 
 
 class WechatUserUpdateIn(BaseModel):

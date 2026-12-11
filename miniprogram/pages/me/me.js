@@ -20,7 +20,7 @@ Page({
     birthdayBound: true,
     birthdayError: "",
     loadingBirthdays: true,
-    version: "v2.0.1",
+    version: "v2.0.2",
   },
 
   onLoad() {

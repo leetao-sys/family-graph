@@ -746,7 +746,6 @@ function BindModal({ user, onClose, onSave }: { user: AdminUser; onClose: () => 
 interface AdminWechatUser {
   id: number;
   remark: string;
-  bind_code: string;
   openid_tail: string;
   has_openid: boolean;
   user_id: number | null;
@@ -763,11 +762,8 @@ function AdminWechatUsers() {
   const confirm = useConfirm();
   const [rows, setRows] = useState<AdminWechatUser[] | null>(null);
   const [accounts, setAccounts] = useState<AdminUser[]>([]);
-  const [creating, setCreating] = useState<{ remark: string; userId: string } | null>(null);
   const [binding, setBinding] = useState<AdminWechatUser | null>(null);
   const [bindUserId, setBindUserId] = useState("");
-  const [secret, setSecret] = useState<AdminWechatUser | null>(null);
-  const [busy, setBusy] = useState(false);
   const load = useCallback(() => {
     get<AdminWechatUser[]>("/api/admin/wechat-users")
       .then(setRows)
@@ -778,23 +774,6 @@ function AdminWechatUsers() {
     get<AdminUser[]>("/api/admin/users").then(setAccounts).catch(() => {});
   }, [load]);
 
-  const create = async () => {
-    if (!creating || busy) return;
-    setBusy(true);
-    try {
-      const row = await post<AdminWechatUser>("/api/admin/wechat-users", {
-        remark: creating.remark.trim(),
-        user_id: creating.userId ? Number(creating.userId) : null,
-      });
-      setCreating(null);
-      setSecret(row);
-      load();
-    } catch (e) {
-      toast("error", (e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
   const openBind = (row: AdminWechatUser) => {
     setBinding(row);
     setBindUserId(row.user_id ? String(row.user_id) : "");
@@ -829,7 +808,7 @@ function AdminWechatUsers() {
     }
   };
   const remove = async (row: AdminWechatUser) => {
-    if (!(await confirm({ title: "删除微信用户", message: `删除后该微信会从绑定列表移除，再次登录需要重新绑定。确定删除 ${row.remark || row.bind_code} 吗？`, danger: true, okText: "删除" }))) return;
+    if (!(await confirm({ title: "删除微信用户", message: `删除后该微信会从绑定列表移除，再次登录需要重新选择账号。确定删除 ${row.remark || (row.openid_tail ? "…" + row.openid_tail : "这条记录")} 吗？`, danger: true, okText: "删除" }))) return;
     try {
       await del(`/api/admin/wechat-users/${row.id}`);
       load();
@@ -842,13 +821,7 @@ function AdminWechatUsers() {
     <div className="card">
       <div className="card-body stack">
         <div className="muted small">
-          成员首次微信登录后会自动出现在这里；选择账号绑定，或先新增并生成绑定码。一个账号可绑定多个微信。
-        </div>
-        <div className="row">
-          <span className="spacer" />
-          <button className="btn btn-primary" onClick={() => setCreating({ remark: "", userId: "" })}>
-            <Plus size={16} /> 新增微信用户
-          </button>
+          成员首次微信登录时选择未绑定微信的账号进行绑定；管理员可在这里解绑或停用。
         </div>
         {!rows ? (
           <ListSkeleton />
@@ -862,10 +835,9 @@ function AdminWechatUsers() {
                   <th>备注</th>
                   <th>绑定账号</th>
                   <th>微信</th>
-                  <th>绑定码</th>
                   <th className="hide-mobile">最近登录</th>
                   <th>状态</th>
-                  <th style={{ width: 210 }} />
+                  <th style={{ width: 200 }} />
                 </tr>
               </thead>
               <tbody>
@@ -883,7 +855,6 @@ function AdminWechatUsers() {
                       )}
                     </td>
                     <td className="small">{row.has_openid ? `…${row.openid_tail}` : <span className="muted">未登录过</span>}</td>
-                    <td><code style={{ userSelect: "all" }}>{row.bind_code}</code></td>
                     <td className="hide-mobile small">{row.last_login_at ? new Date(row.last_login_at + "Z").toLocaleString() : "—"}</td>
                     <td>{row.is_active ? <span className="badge">启用</span> : <span className="badge danger">停用</span>}</td>
                     <td>
@@ -910,42 +881,9 @@ function AdminWechatUsers() {
         )}
       </div>
 
-      {creating && (
-        <Modal
-          title="新增微信用户"
-          onClose={() => setCreating(null)}
-          footer={<><button className="btn" onClick={() => setCreating(null)}>取消</button><button className="btn btn-primary" disabled={busy} onClick={create}>创建</button></>}
-        >
-          <div className="stack">
-            <div className="field">
-              <label>备注（姓名 / 微信号）</label>
-              <input
-                className="input"
-                value={creating.remark}
-                onChange={(e) => setCreating({ ...creating, remark: e.target.value })}
-                placeholder="方便认出这是谁的微信"
-                autoFocus
-              />
-            </div>
-            <div className="field">
-              <label>绑定账号（可留空）</label>
-              <select className="select" value={creating.userId} onChange={(e) => setCreating({ ...creating, userId: e.target.value })}>
-                <option value="">暂不绑定</option>
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.username}{a.person ? `（${a.person.name}）` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="muted small">把绑定码告诉本人，首次微信登录输入即可。</div>
-          </div>
-        </Modal>
-      )}
-
       {binding && (
         <Modal
-          title={`绑定账号：${binding.remark || binding.bind_code}`}
+          title={`绑定账号：${binding.remark || (binding.openid_tail ? "…" + binding.openid_tail : "微信用户")}`}
           onClose={() => setBinding(null)}
           footer={
             <>
@@ -961,27 +899,14 @@ function AdminWechatUsers() {
               <label>家族账号</label>
               <select className="select" value={bindUserId} onChange={(e) => setBindUserId(e.target.value)} autoFocus>
                 <option value="">请选择账号</option>
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.username}{a.person ? `（${a.person.name}）` : ""}
-                  </option>
-                ))}
+                {accounts
+                  .filter((a) => a.role === "member" && a.person_id && !a.wechat_bound)
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.username}{a.person ? `（${a.person.name}）` : ""}
+                    </option>
+                  ))}
               </select>
-            </div>
-            <div className="muted small">
-              绑定码 <code>{binding.bind_code}</code> 不变；本人点「重新检查绑定」即可进入。
-            </div>
-          </div>
-        </Modal>
-      )}
-
-      {secret && (
-        <Modal title="微信绑定码" size="sm" onClose={() => setSecret(null)} footer={<button className="btn btn-primary" onClick={() => setSecret(null)}>我已记下</button>}>
-          <div className="stack">
-            <div>{secret.remark || "新微信用户"} 的绑定码：</div>
-            <code style={{ fontSize: 24, letterSpacing: "0.2em", padding: "8px 12px", background: "var(--surface-2)", borderRadius: 8, userSelect: "all" }}>{secret.bind_code}</code>
-            <div className="muted small">
-              {secret.bound ? "把绑定码告诉本人，首次微信登录输入即可。" : "绑定后把绑定码告诉本人。"}
             </div>
           </div>
         </Modal>
